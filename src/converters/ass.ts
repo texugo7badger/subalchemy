@@ -9,7 +9,7 @@ export interface AssOptions {
 // ASS drawing blocks: {\p1}...{\p0} (subsrt may strip the braces, so we read
 // node.content and strip the raw {\p<digits>}..{\p0}). Built via RegExp because
 // literal /\p/ triggers Unicode-property parsing under tsx.
-const ASS_DRAWING_RE = new RegExp('\\{\\\\p\\d+\\}[\\s\\S]*?\\{\\\\p0\\}', 'g');
+const ASS_DRAWING_RE = new RegExp('\\{\\\\\\p\\d+\\}[\\s\\S]*?\\{\\\\\\p0\\}', 'g');
 
 export function convertAssToSrt(ass: string, opts: AssOptions = {}): string | null {
   if (!ass || typeof ass !== 'string') return null;

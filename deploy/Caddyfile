@@ -1,0 +1,30 @@
+# SubAlchemy reverse proxy — Caddy 2.
+#
+# Works as-is with the compose profile "caddy" (service name `subalchemy`
+# resolves on the compose network). For a HOST-level Caddy, replace the
+# upstream with: reverse_proxy 127.0.0.1:10000
+#
+# TLS is automatic: Caddy obtains/renews Let's Encrypt certificates for the
+# site address as long as 80/443 are reachable and DNS points here.
+
+subalchemy.example.com {
+	# TV clients are bandwidth-sensitive; compress everything safe.
+	encode zstd gzip
+
+	reverse_proxy subalchemy:10000
+
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains; preload"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		Permissions-Policy "interest-cohort=()"
+		# TV-safe headers are owned by the app (src/security/headers.ts);
+		# we only strip the proxy's own fingerprint here.
+		-Server
+	}
+
+	log {
+		output stdout
+		format json
+	}
+}

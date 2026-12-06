@@ -1,0 +1,83 @@
+# SubAlchemy — VPS compose stack.
+# Default footprint: ONE service (subalchemy) on port 10000.
+# Opt-in profiles:
+#   caddy — TLS reverse proxy on 80/443 using deploy/Caddyfile
+#   warp  — Cloudflare WARP egress sidecar (see docs/DEPLOY.md §WARP)
+# Deploy/rollback entry point: ./deploy/update-vps.sh
+name: subalchemy
+
+services:
+  subalchemy:
+    image: subalchemy:${SUBALCHEMY_TAG:-0.1.0}
+    build:
+      context: .
+      dockerfile: Dockerfile
+    container_name: subalchemy
+    restart: unless-stopped
+    env_file:
+      - .env.production
+    environment:
+      # Belt and braces: server mode no matter what env_file contains.
+      SUBALCHEMY_MODE: server
+      PORT: "10000"
+      HOST: 0.0.0.0
+      DATA_DIR: /data
+    ports:
+      # Published for health checks and host-level Caddy. Keep it blocked
+      # from the internet with your firewall (80/443 only) — see DEPLOY.md.
+      - "10000:10000"
+    volumes:
+      - ./data:/data
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:10000/healthz"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    read_only: true
+    tmpfs:
+      - /tmp
+    security_opt:
+      - no-new-privileges:true
+
+  # Optional TLS reverse proxy. Enable with: --profile caddy
+  # Works out of the box with deploy/Caddyfile (upstream "subalchemy:10000").
+  caddy:
+    profiles: ["caddy"]
+    image: caddy:2-alpine
+    container_name: subalchemy-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      subalchemy:
+        condition: service_healthy
+
+  # Optional Cloudflare WARP egress sidecar — NOT enabled by default.
+  # Enable with: --profile warp  (requires WARP_IMAGE in .env.production)
+  # Rationale and wiring: docs/DEPLOY.md § "WARP opcional".
+  warp:
+    profiles: ["warp"]
+    image: ${WARP_IMAGE:-subalchemy-warp:latest}
+    container_name: subalchemy-warp
+    restart: unless-stopped
+    cap_add:
+      - NET_ADMIN # WARP needs to create its tunnel interface
+    devices:
+      - /dev/net/tun:/dev/net/tun
+    # Point SubAlchemy at it via OS_PROXY_URL=http://subalchemy-warp:<port>
+    # in .env.production — the proxy port is image-specific.
+
+volumes:
+  caddy_data:
+  caddy_config:

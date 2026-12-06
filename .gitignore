@@ -7,6 +7,7 @@ public/embedded/
 .env
 .env.*
 !.env.example
+!.env.production.example
 
 # OLYMPUS walk runtime (never commit, never delete)
 .olympus-*
@@ -22,9 +23,28 @@ data/
 evidence/*.log
 *.log
 
+# Test byproduct (regenerable via bun test --coverage)
+tests/.coverage/
+
 # OS / editor
 .DS_Store
 Thumbs.db
 .idea/
 .vscode/
 *.swp
+design-review.json
+.next/
+tsconfig.tsbuildinfo
+
+# OLYMPUS lane artifacts (never part of the product repo)
+dispatch-plan*.json
+opencode.json*
+opencode.demogods.json
+.mcp.json
+plan.md
+project.md
+_handoff.md
+reference-images/
+evidence/
+.engine-forge/
+_acceptance.ts

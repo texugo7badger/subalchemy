@@ -1,0 +1,202 @@
+# SubAlchemy — Deploy na VPS
+
+Guia de produção do SubAlchemy v0.1.0 (Docker + Caddy + systemd). Cobre
+pré-requisitos, DNS/TLS, firewall, deploy, verificação, backup, rollback e o
+sidecar WARP opcional. Comandos rodam na VPS (Linux) salvo indicação.
+
+## 1. Pré-requisitos
+
+- VPS Linux com `docker` + plugin `docker compose` v2
+  (`docker compose version` deve responder).
+- Domínio apontado para o IP da VPS (ex.: `subalchemy.7badger.com`).
+- Contas/chaves dos provedores de legenda (opcional, mas **recomendado** —
+  IP de datacenter é muito rate-limited sem chave, especialmente na
+  OpenSubtitles).
+- Este repositório na VPS (git clone ou rsync do diretório do projeto).
+
+## 2. DNS
+
+Crie um registro **A** do domínio público para o IP da VPS:
+
+```
+subalchemy.7badger.com  →  A  →  <IP-da-VPS>
+```
+
+O `BASE_URL` do `.env.production` deve bater exatamente com esse domínio
+(sem barra no final) — é ele que o Stremio usa para instalar o addon.
+
+## 3. TLS e proxy reverso (Caddy)
+
+Duas opções; ambas usam `deploy/Caddyfile`:
+
+1. **Caddy no host** (recomendado): instale o Caddy, copie o Caddyfile para
+   `/etc/caddy/Caddyfile`, troque o upstream
+   `reverse_proxy subalchemy:10000` por `reverse_proxy 127.0.0.1:10000` e
+   o endereço do site pelo seu domínio. `sudo systemctl reload caddy`.
+   O Caddy obtém e renova o certificado Let's Encrypt sozinho.
+2. **Caddy em container**: `docker compose --profile caddy up -d` — o
+   `deploy/Caddyfile` já usa o upstream `subalchemy:10000` e o perfil
+   publica 80/443.
+
+Em ambos os casos o TLS é automático; HSTS e demais headers de segurança
+estão no próprio Caddyfile. Os headers exigidos por Tizen/Android TV são
+definidos pela aplicação (`src/security/headers.ts`) e não são sobrescritos.
+
+## 4. Firewall — só 80/443 (e SSH)
+
+```bash
+sudo ufw default deny incoming
+sudo ufw allow 22/tcp        # SSH — ajuste se usar outra porta
+sudo ufw allow 80/tcp        # HTTP (ACME + redirect)
+sudo ufw allow 443/tcp       # HTTPS
+sudo ufw enable
+sudo ufw status verbose
+```
+
+A porta **10000 fica publicada pelo compose**, mas o `deny incoming` padrão
+a bloqueia da internet — ela é acessível apenas em localhost (health checks,
+Caddy host-level). Nunca libere 10000 para o mundo.
+
+## 5. Deploy
+
+```bash
+cd /opt/subalchemy                       # diretório do repositório
+
+# 1) configuração de produção (uma vez)
+cp .env.production.example .env.production
+chmod 600 .env.production
+# edite .env.production: BASE_URL, ENCRYPTION_KEY, OS_API_KEY e demais chaves
+#   ENCRYPTION_KEY:
+#   bun -e "console.log(require('crypto').randomBytes(32).toString('base64url'))"
+
+# 2) deploy (pull + up + gate de saúde + versão)
+./deploy/update-vps.sh
+```
+
+O script é idempotente: pode ser reexecutado. Ele cria `.env.production`
+a partir do exemplo se faltar (com aviso), garante a dona do diretório
+`data/` (uid 10001), baixa a imagem, sobe o stack e **só considera sucesso
+quando `/healthz`, `/manifest.json` e `/configure` respondem 200**.
+
+Build local em vez de pull: `./deploy/update-vps.sh --build`.
+Tag específica: `./deploy/update-vps.sh --tag 0.2.0`.
+
+### Migrações
+
+Nenhuma para v0.1.0 (estado em `/data` é versionless). O ponto de extensão
+já está marcado em `deploy/update-vps.sh`, antes do gate de saúde.
+
+## 6. Verificação
+
+```bash
+./deploy/healthcheck.sh                                  # sonda local
+./deploy/healthcheck.sh --url https://subalchemy.7badger.com   # via TLS
+
+curl -fsS https://subalchemy.7badger.com/healthz          # ok, version, uptime, mode
+curl -fsSI https://subalchemy.7badger.com/manifest.json   # 200 → addon instalável
+curl -fsS https://subalchemy.7badger.com/configure        # 200 → página de idiomas
+```
+
+No Stremio: *Addons → Instalar por URL* →
+`https://subalchemy.7badger.com/manifest.json`.
+
+Saúde do container: `docker compose ps` (deve mostrar `healthy`),
+logs: `docker compose logs -f --tail 100 subalchemy`.
+
+## 7. Backup de `/data`
+
+Todo o estado vivo (config criptografada, cache, lock) fica em `./data`.
+
+```bash
+# backup manual
+tar -czf /root/backups/subalchemy-data-$(date +%F).tar.gz ./data
+
+# backup diário via cron (03:15)
+printf '15 3 * * * root tar -czf /root/backups/subalchemy-data-$(date +%%F).tar.gz -C /opt/subalchemy data\n' \
+  | sudo tee /etc/cron.d/subalchemy-backup
+```
+
+Restauração: `./deploy/update-vps.sh` (para), extrair o tarball em `./data`,
+`chown -R 10001:10001 data`, subir de novo. Restaurar `ENCRYPTION_KEY`
+junto com o backup — sem ela a config criptografada não degrada.
+
+## 8. Rollback
+
+O updater grava a tag vigente em `.tag-previous` antes de cada deploy:
+
+```bash
+./deploy/update-vps.sh --rollback            # volta para a tag anterior
+./deploy/update-vps.sh --rollback --tag 0.1.0   # volta para uma tag explícita
+```
+
+Rollback também é um deploy normal: mesmo pull/up/gate de saúde, e a tag
+de onde saímos fica registrada — repetir `--rollback` alterna. Se o gate de
+saúde falhar num deploy, o script imprime os últimos logs e o comando de
+recuperação.
+
+## 9. WARP opcional (egress da OpenSubtitles)
+
+**Racional:** provedores bloqueiam/rate-limitam IP de datacenter. Se as
+requisições à OpenSubtitles falharem ou voltarem vazias só a partir da VPS,
+roteie **apenas esse tráfego** por um túnel Cloudflare WARP. Não é o padrão
+de propósito: o sidecar exige `NET_ADMIN` + `/dev/net/tun` (superfície de
+ataque maior) e depende de uma imagem de terceiros — decisão opt-in, não
+default.
+
+```bash
+# 1) escolha uma imagem mantida de cliente WARP (Docker Hub/GHCR,
+#    "cloudflare warp cli") ou construa a sua a partir de debian:bookworm
+#    + pacote oficial cloudflare-warp, expondo um proxy HTTP.
+# 2) no .env.production:
+WARP_IMAGE=sua-imagem-warp:tag
+OS_PROXY_URL=http://subalchemy-warp:8080   # porta do proxy da imagem
+# 3) subir junto:
+docker compose --profile warp up -d
+```
+
+`OS_PROXY_URL` afeta **somente** o OpenSubtitles (aplicação usa
+`undici.ProxyAgent` com `fetch` + `AbortSignal`; sem `axios`, sem proxy
+global). Endereços `http://`/`https://` de proxy; SOCKS não é suportado.
+
+## 10. Modo sem Docker (systemd)
+
+Para quem prefere binário nativo (mesmo binário `bun build --compile`):
+
+```bash
+# 1) binário (no seu máquinade dev: bun run build:bin bun-linux-x64)
+sudo install -m 755 bin/subalchemy-linux-x64 /usr/local/bin/subalchemy
+
+# 2) usuário e diretório de dados
+sudo useradd --system --uid 10001 --home-dir /var/lib/subalchemy \
+     --shell /usr/sbin/nologin subalchemy
+sudo install -d -o subalchemy -g subalchemy -m 700 /var/lib/subalchemy
+
+# 3) segredos
+sudo install -d -m 700 /etc/subalchemy
+sudo install -m 600 .env.production /etc/subalchemy/subalchemy.env
+# edite: DATA_DIR=/var/lib/subalchemy  e  HOST=127.0.0.1
+
+# 4) unit
+sudo install -m 644 deploy/subalchemy.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now subalchemy
+systemctl status subalchemy --no-pager
+```
+
+A unit roda como `subalchemy`, `ProtectSystem=strict` com apenas
+`ReadWritePaths=/var/lib/subalchemy`, `NoNewPrivileges` e sem capabilities.
+`HOST=127.0.0.1` + Caddy no mesmo host = mesmo modelo de firewall da seção 4.
+
+## 11. Solução rápida
+
+| Sintoma | Ação |
+| --- | --- |
+| container `unhealthy` | `docker compose logs --tail 100 subalchemy`; confira `.env.production` (`ENCRYPTION_KEY`, `BASE_URL`) |
+| deploy aborta no gate | os logs do updater mostram o caminho; `./deploy/update-vps.sh --rollback` |
+| Stremio não acha o addon | `BASE_URL` ≠ domínio real, DNS errado, ou Caddy sem upstream 10000 |
+| legenda vem vazia da VPS | falta `OS_API_KEY`; veja §9 (WARP) |
+| 429/403 da OpenSubtitles | IP de datacenter limitado → chave + `OS_PROXY_URL` (§9) |
+| permissão negada em `./data` | `sudo chown -R 10001:10001 data` |
+
+Logs nunca contêm chaves/tokens (redação em `src/security/redact.ts`);
+mesmo assim, trate `.env.production` como segredo (chmod 600).

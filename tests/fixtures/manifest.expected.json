@@ -1,0 +1,18 @@
+{
+  "id": "org.subalchemy.addon",
+  "version": "0.1.0",
+  "name": "SubAlchemy",
+  "logo": "https://example.test/assets/logo.svg",
+  "background": "https://example.test/assets/background.svg",
+  "resources": ["subtitles"],
+  "types": ["movie", "series"],
+  "idPrefixes": ["tt", "kitsu"],
+  "catalogs": [],
+  "behaviorHints": {
+    "configurable": true,
+    "configurationRequired": true
+  },
+  "stremioAddonsConfig": {
+    "issuer": "https://stremio-addons.net"
+  }
+}

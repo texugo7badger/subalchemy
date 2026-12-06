@@ -1,0 +1,11 @@
+1
+00:00:01,000 --> 00:00:03,500
+Olá, mundo & bem-vindos.
+
+2
+00:00:04,000 --> 00:00:06,000
+Segunda linha em itálico.
+
+3
+00:00:07,000 --> 00:00:09,000
+Timestamp inline removido

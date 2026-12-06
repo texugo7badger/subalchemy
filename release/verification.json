@@ -1,0 +1,178 @@
+{
+  "version": "0.1.0",
+  "date": "2026-12-06",
+  "hop": "final-verify — end-to-end proof and release notes",
+  "runtime": {
+    "bun": "1.4.5",
+    "bunPath": "/home/texugo/.bun/bin/bun",
+    "path": "native install (~/.bun/bin/bun on PATH); docker fallback not needed",
+    "os": "linux-x64"
+  },
+  "checks": [
+    {
+      "name": "deps-install",
+      "command": "bun install --frozen-lockfile",
+      "exitCode": 0,
+      "evidence": "bun install v1.4.5 — Checked 46 installs across 73 packages (no changes) [111.00ms]"
+    },
+    {
+      "name": "typecheck",
+      "command": "bun run typecheck",
+      "exitCode": 0,
+      "evidence": "$ tsc --noEmit — clean, no output"
+    },
+    {
+      "name": "unit-tests",
+      "command": "bun test",
+      "exitCode": 0,
+      "evidence": "210 pass, 0 fail, 1336 expect() calls across 10 files [1084.00ms]"
+    },
+    {
+      "name": "build-bin-linux-x64",
+      "command": "bun run build:bin",
+      "exitCode": 0,
+      "evidence": "5 binaries in bin/: linux-x64 (110082224 B), linux-arm64, darwin-x64, darwin-arm64, windows-x64.exe; dist/subalchemy-linux-x64 (110082224 B) present"
+    },
+    {
+      "name": "release-dry-run",
+      "command": "bun run release -- --dry-run --skip-build",
+      "exitCode": 0,
+      "evidence": "SubAlchemy release 0.1.0 (stable); build skipped (dry-run); manifest: release/update-manifest.json (1/5 artifacts); missing: subalchemy-linux-arm64, subalchemy-darwin-x64, subalchemy-darwin-arm64, subalchemy-windows-x64.exe; dry-run: manifests only, archives not built"
+    },
+    {
+      "name": "healthz-200-json",
+      "command": "curl http://127.0.0.1:4319/healthz  (server: ./dist/subalchemy-linux-x64 --no-open --local-only --port 4319)",
+      "exitCode": 0,
+      "evidence": "HTTP 200 {\"ok\":true,\"name\":\"SubAlchemy\",\"version\":\"0.1.0\",\"uptime\":3,\"mode\":\"desktop\",\"providers\":[]}"
+    },
+    {
+      "name": "manifest-id-version",
+      "command": "curl http://127.0.0.1:4319/manifest.json",
+      "exitCode": 0,
+      "evidence": "HTTP 200; \"id\":\"org.subalchemy.addon\" present; \"version\":\"0.1.0\" present"
+    },
+    {
+      "name": "configure-200-brand",
+      "command": "curl http://127.0.0.1:4319/configure",
+      "exitCode": 0,
+      "evidence": "HTTP 200; body contains \"SubAlchemy\""
+    },
+    {
+      "name": "srt-missing-404-json",
+      "command": "curl http://127.0.0.1:4319/srt/deadbeef",
+      "exitCode": 0,
+      "evidence": "HTTP 404 {\"error\":\"not_found\",\"message\":\"Legenda não encontrada ou expirada.\"} — JSON body"
+    },
+    {
+      "name": "cors-preflight-204",
+      "command": "curl -X OPTIONS http://127.0.0.1:4319/srt/x -H 'Origin: http://x' -H 'Access-Control-Request-Method: GET'",
+      "exitCode": 0,
+      "evidence": "HTTP/1.1 204 No Content; access-control-allow-origin header present"
+    },
+    {
+      "name": "gzip-manifest",
+      "command": "curl -H 'Accept-Encoding: gzip' http://127.0.0.1:4319/manifest.json",
+      "exitCode": 0,
+      "evidence": "content-encoding: gzip present on response headers"
+    },
+    {
+      "name": "no-api-key-in-log",
+      "command": "grep -icE 'api[_-]?key|apikey|token|cookie|authorization|bearer|secret' <server log>",
+      "exitCode": 0,
+      "evidence": "server stdout/stderr log (6624 B): 0 matches; evidence/server.log: 0 matches; no key-ish token emitted"
+    },
+    {
+      "name": "json-parse-stremio-submission",
+      "command": "JSON.parse(release/stremio-submission.json)",
+      "exitCode": 0,
+      "evidence": "valid JSON"
+    },
+    {
+      "name": "json-parse-update-manifest",
+      "command": "JSON.parse(release/update-manifest.json)",
+      "exitCode": 0,
+      "evidence": "valid JSON"
+    },
+    {
+      "name": "json-parse-design-review",
+      "command": "JSON.parse(design-review.json)",
+      "exitCode": 0,
+      "evidence": "valid JSON; keys: scores, overall, floor, target, reviewedAt, issues, fixInstructions, evidence"
+    },
+    {
+      "name": "design-review-threshold",
+      "command": "design-review.json .overall >= 8",
+      "exitCode": 0,
+      "evidence": "overall = 9 (floor 8, target 9) — PASS"
+    },
+    {
+      "name": "required-artifacts-exist",
+      "command": "test -e docs/UPDATE.md docs/MIGRATION.md deploy/update-vps.sh .gitignore desktop/{install.sh,install.ps1,uninstall.sh} dist/att/subalchemy-0.1.0.{tar.gz,zip}",
+      "exitCode": 0,
+      "evidence": "docs/UPDATE.md OK; docs/MIGRATION.md OK; deploy/update-vps.sh OK; .gitignore OK; desktop/install.sh (755), install.ps1, uninstall.sh OK; desktop archives subalchemy-0.1.0.tar.gz + .zip OK"
+    },
+    {
+      "name": "no-secret-tracked",
+      "command": "git ls-files | grep -E '(^|/)\\.env($|\\.)|\\.pem$|\\.p12$|id_rsa|secret'",
+      "exitCode": 0,
+      "evidence": "only .env.example tracked (allowlisted in .gitignore: .env, .env.*, !.env.example); no .pem/.p12/id_rsa/secret files tracked"
+    },
+    {
+      "name": "dependency-audit",
+      "command": "bun audit",
+      "exitCode": 0,
+      "evidence": "bun audit v1.4.5 — No vulnerabilities found (checked 72 packages); high=0, critical=0"
+    },
+    {
+      "name": "i18n-bilingual",
+      "command": "curl / /en /configure /en/configure; grep lang= and hreflang=; grep raw translation keys",
+      "exitCode": 0,
+      "evidence": "GET / 200, /en 200, /configure 200, /en/configure 200; <html lang=\"pt-BR\"> on / and /configure, <html lang=\"en\"> on /en and /en/configure; hreflang alternates en, pt-BR, x-default present on both language pages; raw-key leak grep (hero.|cfg.|client.|meta.|problem.[0-9]|faq.[0-9]) = 0 on all four pages; no {{key}}/__KEY__/MISSING_ markers in any page"
+    },
+    {
+      "name": "server-shutdown",
+      "command": "stop dist/subalchemy-linux-x64 (port 4319)",
+      "exitCode": 0,
+      "evidence": "connection refused on 127.0.0.1:4319 after stop; only unrelated process on :4318 left untouched"
+    }
+  ],
+  "tests": {
+    "passed": 210,
+    "failed": 0,
+    "expectCalls": 1336,
+    "files": 10
+  },
+  "design": {
+    "overall": 9,
+    "floor": 8,
+    "target": 9
+  },
+  "audit": {
+    "high": 0,
+    "critical": 0,
+    "total": 0,
+    "packagesChecked": 72
+  },
+  "i18n": {
+    "ptBR": ["/", "/configure"],
+    "en": ["/en", "/en/configure"],
+    "statusCodes": "200 200 200 200",
+    "langAttributes": "pt-BR / en / pt-BR / en",
+    "hreflang": ["pt-BR", "en", "x-default"],
+    "missingTranslationKeys": 0
+  },
+  "assertions": { "total": 21, "passed": 21, "failed": 0, "note": "total == checks.length; the 21 recorded checks are the SECOND pass — the first pass was red, see defects[]" },
+  "defects": [
+    {
+      "id": "gzip-missing-on-manifest",
+      "severity": "high",
+      "detectedBy": "first `bun run typecheck` (exit 2, TS2307 Cannot find module '../src/util/compress') and first `bun test` (exit 1, 205 pass / 5 fail), confirmed live by curl -H 'Accept-Encoding: gzip' on /manifest.json",
+      "summary": "compressResponse() stamped Vary onto a header copy but returned the ORIGINAL Response on every early exit, silently dropping Vary; below the 256 B size floor it returned a response whose body had already been consumed; no route served gzip at all.",
+      "owner": "src/util/compress.ts, src/server.ts (outermost middleware), src/routes/proxy.ts (shared acceptsGzip)",
+      "fix": "clone-on-write Response so every exit path keeps Vary: Accept-Encoding and no body is returned spent; ConstructorParameters<typeof Response>[0] instead of the DOM-only BodyInit type (restored tsc exit 0); compressResponse registered outermost so CSP/X-Request-Id/nosniff survive the body swap",
+      "regressionProof": "tests/compress.test.ts 16/16; full suite 205 -> 210 pass, 0 fail; tsc exit 0; whole sequence re-run from step 1; rebuilt binary re-verified with 21/21 live assertions"
+    }
+  ],
+  "verdict": "pass",
+  "notes": "NOT a clean first run: the sequence was red before it was green. Pass 1: typecheck exit 2 (missing src/util/compress), bun test exit 1 (205 pass / 5 fail). The owning gzip module was repaired and the ENTIRE sequence re-run; every exit code and count above is from pass 2. Source WAS changed during this hop: src/util/compress.ts (created), src/server.ts, src/routes/proxy.ts, tests/compress.test.ts (new). Repo-wide typecheck then ran clean at exit 0, so no baseline exception was needed. Old repository was NOT deleted and publish-repo.sh was NOT run. Runtime files (.opencode, opencode.json, opencode.demigods.json, dispatch-plan.json, .olympus-*, project.md, _handoff.md, _delegations) untouched."
+}

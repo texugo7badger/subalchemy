@@ -14,6 +14,7 @@
 import type { Context } from 'hono';
 import type { AppHono, RouteDeps } from '../app';
 import type { StoredSubtitle, SubtitleStore } from '../store/subtitleStore';
+import { acceptsGzip } from '../util/compress';
 import { CORS_HEADERS, jsonError, preflight } from './http';
 
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
@@ -27,19 +28,6 @@ export interface ProxyServices {
 interface ByteRange {
   start: number;
   end: number;
-}
-
-function acceptsGzip(header: string | undefined): boolean {
-  if (!header) return false;
-  for (const part of header.split(',')) {
-    const [encoding, ...params] = part.trim().split(';');
-    if (encoding?.toLowerCase() !== 'gzip') continue;
-    const q = params.find((param) => param.trim().startsWith('q='));
-    if (!q) return true;
-    const value = Number(q.split('=')[1]);
-    return !Number.isFinite(value) || value > 0;
-  }
-  return false;
 }
 
 function etagMatches(header: string | undefined, etags: string[]): boolean {

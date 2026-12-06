@@ -304,4 +304,33 @@ pre[data-copyable] code { color: var(--text); font-weight: 500; }
   .cta-row .btn { width: 100%; justify-content: center; }
   .nav-row nav .btn-ghost { display: none; }
   .key-row { flex-direction: column; }
+  .nav-row { flex-wrap: wrap; }
+  .nav-row nav { flex-wrap: wrap; }
 }
+
+/* ---------- Language switcher (PT | EN segmented control) ---------- */
+.lang-switch {
+  display: inline-flex; align-items: stretch;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); overflow: hidden;
+}
+.lang-opt {
+  display: inline-grid; place-items: center;
+  min-width: 44px; min-height: 44px; padding: 0 0.85rem;
+  font-size: var(--text-sm); font-weight: 700; letter-spacing: 0.08em;
+  color: var(--muted); text-decoration: none; border: 0; background: transparent;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.lang-opt + .lang-opt { border-left: 1px solid var(--line); }
+.lang-opt:hover { color: var(--text); }
+.lang-opt:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; }
+.lang-opt.active {
+  color: var(--on-gold);
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  box-shadow: 0 0 14px var(--gold-glow);
+}
+
+/* ---------- Wrap safety: long English strings must not break 360px ---------- */
+p, li, .lead, .card p, .chip-status, .note { overflow-wrap: break-word; }
+p { text-wrap: pretty; }
+h1, h2, h3 { text-wrap: balance; }

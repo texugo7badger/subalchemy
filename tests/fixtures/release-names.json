@@ -1,0 +1,16 @@
+[
+  { "release": "Show.Name.S01E08.1080p.WEB-DL.x264-GROUP", "season": 1, "episode": 8, "expected": 2, "label": "exact S01E08" },
+  { "release": "Show.Name.S01E01.1080p.WEB-DL", "season": 1, "episode": 8, "expected": 0, "label": "wrong episode" },
+  { "release": "Show.Name.S01E01E02.1080p", "season": 1, "episode": 8, "expected": 0, "label": "batch without target" },
+  { "release": "Show.Name.S01E08E09.1080p", "season": 1, "episode": 8, "expected": 2, "label": "target first in batch" },
+  { "release": "Show.Name.S01E08-E09.720p", "season": 1, "episode": 8, "expected": 2, "label": "dash batch target first" },
+  { "release": "Show.Name.1x08.HDTV", "season": 1, "episode": 8, "expected": 2, "label": "1x08" },
+  { "release": "Show.Name.S01.E08.WEBrip", "season": 1, "episode": 8, "expected": 2, "label": "S01.E08" },
+  { "release": "Movie.2023.1080p.BluRay.x264", "season": 1, "episode": 8, "expected": 1, "label": "1080p false positive (neutral)" },
+  { "release": "Show.1280x720.x264", "season": 1, "episode": 8, "expected": 1, "label": "resolution/codec guard" },
+  { "release": "Show.2023.2160p.x265", "season": 1, "episode": 8, "expected": 1, "label": "year/codec guard" },
+  { "release": "Some.Anime - 08 [1080p]", "season": 1, "episode": 8, "expected": 2, "label": "fansub dash" },
+  { "release": "Show.Episode 8.1080p", "season": 1, "episode": 8, "expected": 2, "label": "Episode 8" },
+  { "release": "Show.EP08.1080p", "season": 1, "episode": 8, "expected": 2, "label": "EP08" },
+  { "release": "Show.Complete.Series.1080p", "season": 1, "episode": 8, "expected": 1, "label": "no episode marker is neutral" }
+]

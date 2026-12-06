@@ -12,7 +12,7 @@
  */
 
 import { createLogger } from '../logging/logger';
-import { normalizeLanguage } from '../matching/languages';
+import { normalizeLang } from '../matching/languages';
 import type { SearchQuery, SubtitleCandidate, SubtitleFormat } from '../types';
 import { request } from './base';
 import type {
@@ -35,13 +35,13 @@ const MIN_RESULTS_FOR_NEXT_PAGE = 10;
 const log = createLogger('info', { provider: 'animetosho' });
 
 /**
- * Attachment anchors: `<a ... href=".../subs/file/NNN" ...>label</a>`.
+ * Download rows: `<a ... href="/download/<id>/subs/file/<fileId>" ...>label</a>`.
  * `<a\b[^>]*\shref` tolerates any attribute order while requiring href to be
  * a real attribute of the anchor (not `data-href`); both quote styles work.
  * Group 1 = double-quoted href, group 2 = single-quoted href, group 3 = inner text.
  */
 const ANCHOR_RE =
-  /<a\b[^>]*\shref\s*=\s*(?:"([^"]*\/subs\/file\/[^"]*)"|'([^']*\/subs\/file\/[^']*)')[^>]*>([\s\S]*?)<\/a>/gi;
+  /<a\b[^>]*\shref\s*=\s*(?:"([^"]*\/download\/[^"]*\/subs\/file\/[^"]*)"|'([^']*\/download\/[^']*\/subs\/file\/[^']*)')[^>]*>([\s\S]*?)<\/a>/gi;
 
 /** Format tokens the label bracket may carry (reference pattern). */
 const BRACKET_FORMAT_RE = /\[([a-z]+),\s*(ASS|SRT|VTT|SUB)\]/i;
@@ -130,7 +130,7 @@ function parsePage(html: string, page: number): SubtitleCandidate[] {
 
     const url = href.startsWith('/') ? `${BASE_URL}${href}` : href;
     const fileId = href.match(/\/subs\/file\/(\d+)/)?.[1] ?? `x${page}-${out.length}`;
-    const { format, ext } = detectFormat(label, href);
+    const format = detectFormat(label, href);
 
     out.push({
       provider: 'animetosho',
@@ -139,7 +139,8 @@ function parsePage(html: string, page: number): SubtitleCandidate[] {
       language: detectLanguage(label),
       release: extractRelease(html, m.index, label),
       format,
-      fileName: `${sanitizeFileName(label)}.${ext}`,
+      // Spec: fileName from the path tail (query/hash stripped).
+      fileName: pathTail(href) || fileId,
     });
   }
   return out;
@@ -150,7 +151,7 @@ function parsePage(html: string, page: number): SubtitleCandidate[] {
  * 1. European markers (Portuguese[PT], pt-pt, Portugal…) → `ptg`;
  * 2. generic Portuguese / Brazilian markers → `pob`;
  * 3. the reference pattern list, canonical ISO 639-2/B codes;
- * 4. normalizeLanguage(label) ?? 'eng'.
+ * 4. normalizeLang(label) — shared normalizer, 'eng' default.
  */
 function detectLanguage(label: string): string {
   if (/portuguese\s*\[\s*pt\s*\]|por-pt|pt-pt|portugal|european\s+portuguese/i.test(label)) {
@@ -187,15 +188,16 @@ function detectLanguage(label: string): string {
   for (const [re, code] of patterns) {
     if (re.test(label)) return code;
   }
-  return normalizeLanguage(label) ?? 'eng';
+  // Spec: language = normalizeLang(label text) — shared normalizer, 'eng' default.
+  return normalizeLang(label);
 }
 
 /**
- * Format from the label bracket (`[por, ASS]`), else the href extension,
- * else the AnimeTosho default `ass`. `sub` maps to SubtitleFormat `unknown`.
- * Returns both the canonical format and the raw extension for fileName.
+ * Format from the label bracket (`[por, ASS]`), else the href filename
+ * extension, else the AnimeTosho default `ass`. `sub` maps to
+ * SubtitleFormat `unknown`.
  */
-function detectFormat(label: string, href: string): { format: SubtitleFormat; ext: string } {
+function detectFormat(label: string, href: string): SubtitleFormat {
   const bracket = label.match(BRACKET_FORMAT_RE);
   let ext = bracket?.[2]?.toLowerCase();
   if (!ext) {
@@ -203,17 +205,15 @@ function detectFormat(label: string, href: string): { format: SubtitleFormat; ex
     const dot = path.lastIndexOf('.');
     ext = dot >= 0 ? path.slice(dot + 1).toLowerCase() : '';
   }
-  // Reject path fragments / junk so fileName and format stay well-formed.
+  // Reject path fragments / junk so the format stays well-formed.
   if (!/^[a-z0-9]{1,8}$/.test(ext)) ext = '';
   if (!ext) ext = 'ass';
 
-  const format: SubtitleFormat =
-    ext === 'sub'
-      ? 'unknown'
-      : KNOWN_EXTENSIONS.includes(ext)
-        ? (ext as SubtitleFormat)
-        : 'ass';
-  return { format, ext };
+  return ext === 'sub'
+    ? 'unknown'
+    : KNOWN_EXTENSIONS.includes(ext)
+      ? (ext as SubtitleFormat)
+      : 'ass';
 }
 
 /**
@@ -262,7 +262,9 @@ function stripTags(html: string): string {
     .trim();
 }
 
-/** Filesystem-unsafe characters (reference sanitize set). */
-function sanitizeFileName(label: string): string {
-  return label.replace(/[<>:"/\\|?*]/g, '_');
+/** Last path segment of the href (query/hash stripped) — the candidate fileName. */
+function pathTail(href: string): string {
+  const path = href.split(/[?#]/)[0] ?? '';
+  const segments = path.split('/').filter(Boolean);
+  return segments[segments.length - 1] ?? '';
 }

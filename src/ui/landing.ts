@@ -1,31 +1,50 @@
 /**
- * Landing page (pt-BR). Server-rendered static HTML; app.js only wires tabs,
- * copy buttons and the pipeline draw-in. Sections follow py-20+ rhythm.
+ * Landing page — bilingual (pt-BR default, /en English). Server-rendered
+ * static HTML; app.js only wires tabs, copy buttons and the pipeline draw-in.
+ * All copy comes from the i18n dictionary; sections follow py-20+ rhythm.
  */
 
 import { VERSION } from '../config/constants';
 import { brandBadge, icon, pageShell } from './components';
 import { LANGUAGES_UI, PROVIDERS_UI } from './tokens';
+import { t, languageLabel, type Locale, DEFAULT_LOCALE } from './i18n';
 
 const GITHUB = 'https://github.com/texugo7badger/subalchemy';
 const RELEASES = `${GITHUB}/releases/latest`;
 
-function header(): string {
-  return `<a class="skip-link" href="#conteudo">Pular para o conteúdo</a>
+type TFn = (key: Parameters<typeof t>[1], vars?: Record<string, string | number>) => string;
+
+/** Segmented PT | EN switcher — gold active fill, 44px targets, aria-current. */
+export function langSwitcher(locale: Locale, page: '/' | '/configure'): string {
+  const ptPath = page;
+  const enPath = page === '/' ? '/en' : '/en/configure';
+  const link = (to: string, label: string, hreflang: string, active: boolean) =>
+    `<a class="lang-opt${active ? ' active' : ''}" href="${to}" hreflang="${hreflang}"${
+      active ? ' aria-current="true"' : ''
+    }>${label}</a>`;
+  return `<nav class="lang-switch" aria-label="${t(locale, 'lang.switcherAria')}">
+${link(ptPath, 'PT', 'pt-BR', locale === DEFAULT_LOCALE)}
+${link(enPath, 'EN', 'en', locale === 'en')}
+</nav>`;
+}
+
+function header(locale: Locale, tr: TFn): string {
+  return `<a class="skip-link" href="#conteudo">${tr('skip.toContent')}</a>
 <header class="site-header">
   <div class="wrap nav-row">
-    <a class="brand" href="/">${brandBadge(38)}<span>Sub<em>Alchemy</em></span></a>
-    <nav aria-label="Principal">
-      <a class="btn btn-ghost" href="${RELEASES}" target="_blank" rel="noopener">${icon('github')} Releases</a>
-      <a class="btn btn-gold" href="/configure">Configurar addon</a>
+    <a class="brand" href="/${locale === 'en' ? 'en' : ''}">${brandBadge(38, tr('badge.aria'))}<span>Sub<em>Alchemy</em></span></a>
+    <nav aria-label="${tr('nav.main')}">
+      ${langSwitcher(locale, '/')}
+      <a class="btn btn-ghost" href="${RELEASES}" target="_blank" rel="noopener">${icon('github')} ${tr('nav.releases')}</a>
+      <a class="btn btn-gold" href="${locale === 'en' ? '/en/configure' : '/configure'}">${tr('nav.configure')}</a>
     </nav>
   </div>
 </header>`;
 }
 
 /** Hero pipeline: VTT/ASS/ZIP/XZ chips flow into the cauldron, clean SRT leaves. */
-function pipelineScene(): string {
-  return `<figure class="cauldron-scene" aria-label="Legendas VTT, ASS, SSA, ZIP e XZ entram no caldeirão e saem como SRT limpo">
+function pipelineScene(tr: TFn): string {
+  return `<figure class="cauldron-scene" aria-label="${tr('hero.sceneAria')}">
 <svg viewBox="0 0 520 300" role="img" focusable="false">
   <defs>
     <radialGradient id="cauldronGlow" cx="50%" cy="60%" r="60%">
@@ -60,139 +79,136 @@ function pipelineScene(): string {
 </figure>`;
 }
 
-function hero(): string {
+function hero(tr: TFn): string {
   return `<section class="hero wrap" aria-labelledby="hero-t">
 <div class="hero-copy">
-  <p class="eyebrow">Addon para Stremio · v${VERSION}</p>
-  <h1 id="hero-t">Sua central de <span class="gold-text">legendas</span> para o Stremio</h1>
-  <p class="lead">Cinco fontes, 23 idiomas e conversão para SRT em tempo real. A TV da sala entende tudo — sem formato estranho, sem legenda do episódio errado.</p>
+  <p class="eyebrow">${tr('hero.eyebrow', { v: VERSION })}</p>
+  <h1 id="hero-t">${tr('hero.titlePre')}<span class="gold-text">${tr('hero.titleAccent')}</span>${tr('hero.titlePost')}</h1>
+  <p class="lead">${tr('hero.lead')}</p>
   <div class="cta-row">
-    <a class="btn btn-gold btn-lg" href="#instalacao">${icon('download')} Baixar para o meu PC</a>
-    <a class="btn btn-outline btn-lg" href="${GITHUB}" target="_blank" rel="noopener">${icon('github')} Ver no GitHub</a>
+    <a class="btn btn-gold btn-lg" href="#instalacao">${icon('download')} ${tr('hero.ctaDownload')}</a>
+    <a class="btn btn-outline btn-lg" href="${GITHUB}" target="_blank" rel="noopener">${icon('github')} ${tr('hero.ctaGithub')}</a>
   </div>
   <ul class="hero-notes">
-    <li>${icon('check')} Roda no seu PC ou VPS, sem serviço em segundo plano</li>
-    <li>${icon('check')} Cabeçalhos seguros para Tizen e Android TV</li>
-    <li>${icon('check')} Rejeição dura de episódio errado</li>
+    <li>${icon('check')} ${tr('hero.note1')}</li>
+    <li>${icon('check')} ${tr('hero.note2')}</li>
+    <li>${icon('check')} ${tr('hero.note3')}</li>
   </ul>
 </div>
-${pipelineScene()}
+${pipelineScene(tr)}
 </section>`;
 }
 
-const PROBLEMS = [
-  { t: 'Tizen e Android TV só aceitam SRT', d: 'Formatos modernos como VTT, ASS e SSA chegam travados no player da TV. O SubAlchemy converte tudo para SRT limpo antes de servir.' },
-  { t: 'Legendas compactadas e com encoding torto', d: 'ZIP, XZ e GZ são abertos na hora; ISO-8859-1, CP1251 e afins são detectados e convertidos para UTF-8.' },
-  { t: 'Episódio errado na hora de assistir', d: 'A pontuação de correspondência domina a temporada e o episódio, penaliza SDH e rejeita de vez candidatos fora da janela de tempo.' },
-];
-
-function howItWorks(): string {
+function howItWorks(tr: TFn): string {
   const steps = [
-    { n: '1', t: 'Instale no seu PC', d: 'Um binário único para Windows, Linux ou macOS. Roda em primeiro plano e serve a rede local — nada de bandeja ou daemon.' },
-    { n: '2', t: 'Configure os idiomas', d: 'Na página /configure, escolha até 3 idiomas por prioridade e, se quiser, adicione chaves de API das fontes.' },
-    { n: '3', t: 'Instale no Stremio', d: 'Escaneie o QR code ou toque em “Instalar no Stremio”. O addon já entra configurado na sua conta.' },
+    { n: '1', t: tr('how.1.t'), d: tr('how.1.d') },
+    { n: '2', t: tr('how.2.t'), d: tr('how.2.d') },
+    { n: '3', t: tr('how.3.t'), d: tr('how.3.d') },
   ];
   return `<section class="section wrap" aria-labelledby="how-t">
-<h2 id="how-t">Como funciona</h2>
+<h2 id="how-t">${tr('how.h2')}</h2>
 <ol class="steps">${steps.map((s) => `<li class="card step"><span class="step-n">${s.n}</span><h3>${s.t}</h3><p>${s.d}</p></li>`).join('')}</ol>
 </section>`;
 }
 
-const FAQ = [
-  { q: 'Preciso de chave de API?', a: 'Não para começar: AnimeTosho, SubDL, SubSource e Wyzie funcionam sem chave (com limites). A chave do OpenSubtitles é opcional e amplia o acervo.' },
-  { q: 'Funciona na TV Samsung (Tizen)?', a: 'Sim. O servidor entrega o SRT com cabeçalhos e nomes de arquivo que os players de Tizen e Android TV aceitam, evitando “legenda não suportada”.' },
-  { q: 'Os dados passam por terceiros?', a: 'As buscas vão direto do seu servidor para as fontes de legendas. Chaves de API ficam no seu disco, criptografadas na URL de instalação, e nunca aparecem em logs.' },
-  { q: 'Precisa de internet o tempo todo?', a: 'Sim, para buscar legendas novas. As respostas ficam em cache por 12 horas, então replays imediatos não repetem a busca.' },
-  { q: 'Roda em qual sistema?', a: 'Windows (x64), Linux (x64 e arm64) e macOS (x64 e arm64). Para VPS, há imagem Docker pronta.' },
-];
-
-function faqSection(): string {
+function faqSection(tr: TFn): string {
+  const FAQ = [
+    { q: tr('faq.1.q'), a: tr('faq.1.a') },
+    { q: tr('faq.2.q'), a: tr('faq.2.a') },
+    { q: tr('faq.3.q'), a: tr('faq.3.a') },
+    { q: tr('faq.4.q'), a: tr('faq.4.a') },
+    { q: tr('faq.5.q'), a: tr('faq.5.a') },
+  ];
   return `<section class="section wrap narrow" aria-labelledby="faq-t">
-<h2 id="faq-t">Perguntas frequentes</h2>
+<h2 id="faq-t">${tr('faq.h2')}</h2>
 <div class="faq-list">${FAQ.map((f, i) => `<details class="faq"${i === 0 ? ' open' : ''}><summary>${f.q}</summary><p>${f.a}</p></details>`).join('')}</div>
 </section>`;
 }
 
-function languagesCloud(): string {
+function languagesCloud(locale: Locale, tr: TFn): string {
   const chips = LANGUAGES_UI.slice(0, 23)
-    .map((l) => `<span class="lang-chip">${l.label}</span>`)
+    .map((l) => `<span class="lang-chip">${languageLabel(l.code, locale)}</span>`)
     .join('');
   return `<section class="section wrap narrow" aria-labelledby="langs-t">
-<h2 id="langs-t">23 idiomas, com as variações que importam</h2>
-<p class="muted">Português do Brasil, português de Portugal e português neutro são tratados como alvos distintos — nunca colapsados num só código.</p>
+<h2 id="langs-t">${tr('langs.h2')}</h2>
+<p class="muted">${tr('langs.lead')}</p>
 <div class="lang-cloud">${chips}</div>
 </section>`;
 }
 
-export function renderLanding(): string {
+export function renderLanding(locale: Locale = DEFAULT_LOCALE, baseUrl = 'https://subalchemy.local'): string {
+  const tr: TFn = (key, vars) => t(locale, key, vars);
   const body = `
-${header()}
+${header(locale, tr)}
 <main id="conteudo">
-${hero()}
+${hero(tr)}
 
 <section class="section wrap" aria-labelledby="problem-t">
-<h2 id="problem-t">O problema</h2>
-<p class="lead muted">Baixar a legenda é fácil. Fazer a TV da sala abrir essa legenda é que é difícil.</p>
-<div class="grid-3">${PROBLEMS.map((p) => `<article class="card"><h3>${p.t}</h3><p>${p.d}</p></article>`).join('')}</div>
+<h2 id="problem-t">${tr('problem.h2')}</h2>
+<p class="lead muted">${tr('problem.lead')}</p>
+<div class="grid-3">${([['problem.1.t', 'problem.1.d'], ['problem.2.t', 'problem.2.d'], ['problem.3.t', 'problem.3.d']] as const).map(([tk, dk]) => `<article class="card"><h3>${tr(tk)}</h3><p>${tr(dk)}</p></article>`).join('')}</div>
 </section>
 
-${howItWorks()}
+${howItWorks(tr)}
 
 <section class="section wrap" aria-labelledby="fonts-t">
-<h2 id="fonts-t">Cinco fontes, uma resposta por idioma</h2>
-<p class="muted">Cada busca consulta todas as fontes em paralelo e devolve o melhor resultado <em>por idioma pedido</em> — até 3 idiomas por vez.</p>
-<div class="grid-5">${PROVIDERS_UI.map((p) => `<article class="card provider"><h3>${p.name}</h3><p>${p.note}</p></article>`).join('')}</div>
+<h2 id="fonts-t">${tr('fonts.h2')}</h2>
+<p class="muted">${tr('fonts.leadPre')}<em>${tr('fonts.leadAccent')}</em>${tr('fonts.leadPost')}</p>
+<div class="grid-5">${PROVIDERS_UI.map((p) => {
+  const noteKey = ({ OpenSubtitles: 'prov.opensubtitles.d', AnimeTosho: 'prov.animetosho.d', SubDL: 'prov.subdl.d', SubSource: 'prov.subsource.d', Wyzie: 'prov.wyzie.d' } as const)[p.name];
+  return `<article class="card provider"><h3>${p.name}</h3><p>${tr(noteKey)}</p></article>`;
+}).join('')}</div>
 </section>
 
-${languagesCloud()}
+${languagesCloud(locale, tr)}
 
 <section class="section wrap narrow" id="instalacao" aria-labelledby="inst-t">
-<h2 id="inst-t">Instalação em 3 abas</h2>
-<p class="muted">Baixe o binário da versão ${VERSION} e execute na pasta que preferir. Não há instalador: é um arquivo só.</p>
+<h2 id="inst-t">${tr('inst.h2')}</h2>
+<p class="muted">${tr('inst.lead', { v: VERSION })}</p>
 <div class="tabs" data-tabs>
-  <div class="tab-list" role="tablist" aria-label="Sistemas operacionais">
+  <div class="tab-list" role="tablist" aria-label="${tr('inst.tablistAria')}">
     <button role="tab" id="tab-win" aria-selected="true" aria-controls="pane-win" type="button">Windows</button>
     <button role="tab" id="tab-linux" aria-selected="false" aria-controls="pane-linux" type="button" tabindex="-1">Linux</button>
     <button role="tab" id="tab-macos" aria-selected="false" aria-controls="pane-macos" type="button" tabindex="-1">macOS</button>
   </div>
   <div role="tabpanel" id="pane-win" aria-labelledby="tab-win">
-    <p>Abra o PowerShell e baixe o executável:</p>
+    <p>${tr('inst.win.p1')}</p>
     <pre data-copyable><code>curl.exe -fLO https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-windows-x64.exe</code></pre>
-    <p>Depois execute <code>subalchemy-windows-x64.exe</code> — o servidor sobe em <code>http://localhost:7777</code>.</p>
+    <p>${tr('inst.win.p2')}</p>
   </div>
   <div role="tabpanel" id="pane-linux" aria-labelledby="tab-linux" hidden>
     <pre data-copyable><code>curl -fL https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-linux-x64 -o subalchemy &amp;&amp; chmod +x subalchemy &amp;&amp; ./subalchemy</code></pre>
-    <p>Para Raspberry Pi ou arm64, troque <code>subalchemy-linux-x64</code> por <code>subalchemy-linux-arm64</code>.</p>
+    <p>${tr('inst.linux.p1')}</p>
   </div>
   <div role="tabpanel" id="pane-macos" aria-labelledby="tab-macos" hidden>
     <pre data-copyable><code>curl -fL https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-darwin-arm64 -o subalchemy &amp;&amp; chmod +x subalchemy &amp;&amp; ./subalchemy</code></pre>
-    <p>Em Macs Intel, use <code>subalchemy-darwin-x64</code>.</p>
+    <p>${tr('inst.macos.p1')}</p>
   </div>
 </div>
 </section>
 
 <section class="section wrap narrow" aria-labelledby="vps-t">
-<h2 id="vps-t">Ou deixe num VPS</h2>
-<p class="muted">Para nunca depender do PC ligado, suba a imagem Docker no servidor:</p>
+<h2 id="vps-t">${tr('vps.h2')}</h2>
+<p class="muted">${tr('vps.lead')}</p>
 <pre data-copyable><code>docker run -d --name subalchemy -p 7777:7777 -v subalchemy:/data ghcr.io/texugo7badger/subalchemy:latest</code></pre>
-<p class="muted">O manifesto usa o domínio do VPS em vez do IP da rede local.</p>
+<p class="muted">${tr('vps.note')}</p>
 </section>
 
 <section class="section wrap narrow cta-final" aria-labelledby="cta2-t">
-<h2 id="cta2-t">Pronto para transformar suas legendas?</h2>
-<p class="lead muted">Configure os idiomas, escaneie o QR e assista.</p>
+<h2 id="cta2-t">${tr('cta2.h2')}</h2>
+<p class="lead muted">${tr('cta2.lead')}</p>
 <div class="cta-row center">
-  <a class="btn btn-gold btn-lg" href="/configure">Configurar agora</a>
-  <a class="btn btn-outline btn-lg" href="${GITHUB}" target="_blank" rel="noopener">${icon('github')} Código-fonte</a>
+  <a class="btn btn-gold btn-lg" href="${locale === 'en' ? '/en/configure' : '/configure'}">${tr('cta2.btnConfigure')}</a>
+  <a class="btn btn-outline btn-lg" href="${GITHUB}" target="_blank" rel="noopener">${icon('github')} ${tr('cta2.btnSource')}</a>
 </div>
 </section>
 
-${faqSection()}
+${faqSection(tr)}
 </main>
 
 <footer class="site-footer">
 <div class="wrap footer-row">
-  <p>SubAlchemy v${VERSION} · feito por <a href="https://github.com/texugo7badger" target="_blank" rel="noopener">texugo7badger</a></p>
+  <p>SubAlchemy v${VERSION} · ${tr('footer.madeBy')} <a href="https://github.com/texugo7badger" target="_blank" rel="noopener">texugo7badger</a></p>
   <p class="footer-links">
     <a href="${GITHUB}" target="_blank" rel="noopener">GitHub</a>
     <a href="https://ko-fi.com/texugo7badger" target="_blank" rel="noopener">Ko-fi</a>
@@ -203,9 +219,10 @@ ${faqSection()}
 
   return pageShell(
     {
-      title: 'SubAlchemy — Suas legendas, completas em qualquer tela.',
-      description:
-        'Addon de legendas para Stremio: 5 fontes, 23 idiomas, conversão para SRT em tempo real e compatível com Tizen e Android TV.',
+      title: tr('meta.landing.title'),
+      description: tr('meta.landing.desc'),
+      locale,
+      baseUrl,
       path: '/',
     },
     body,

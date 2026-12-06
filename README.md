@@ -1,5 +1,7 @@
 # SubAlchemy v0.1.0 — reconstrução do zero
 
+**Português** · [English](README.en.md)
+
 > "Reconstrução de um projeto meu já feito — mais otimizado, mantendo a qualidade das legendas — expandindo para VPS e addon no Stremio, com um programa instalável e simples que roda sem segundo plano no PC (Windows, Linux ou Apple). O PC vira o servidor para levar legendas completas para a TV e para o Stremio. Reformar o visual mantendo a mesma estética, inclusive logos. Deixar pronto o arquivo de atualização para a VPS e a submissão no stremio-addons.net."
 
 ## O que é

@@ -1,0 +1,36 @@
+# Build-context hygiene: secrets, runtime state and dev machinery never
+# enter an image layer. Keep in sync with docs/DEPLOY.md.
+
+# Dependencies and build outputs (the image installs its own)
+node_modules
+bin
+package-lock.json
+
+# Runtime state and secrets
+data
+.env
+.env.production
+*.local.env
+evidence
+*.log
+
+# Tests and docs are not needed to compile the binary
+tests
+docs
+reference-images
+reference
+
+# Olympus/OpenCode walk machinery — never in an image
+.opencode
+opencode.json
+opencode.demigods.json
+dispatch-plan.json
+.olympus*
+project.md
+_handoff.md
+_delegations
+.mcp.json
+
+# VCS
+.git
+.gitignore

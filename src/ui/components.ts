@@ -3,49 +3,74 @@
  * the hero cauldron scene. All SVGs are inline (CSP-safe, no CDN, no images).
  */
 
-import { esc } from './tokens';
+import { clientBundle, t, type Locale, DEFAULT_LOCALE } from './i18n';
+import { esc, escJson } from './tokens';
 
 export interface PageMeta {
   title: string;
   description: string;
+  /** Locale of this render — drives <html lang>, og:locale and app.js strings. */
+  locale?: Locale;
+  /** Absolute origin (no trailing slash) for canonical + hreflang. */
+  baseUrl?: string;
   /** Current path, used for aria-current + canonical hint. */
   path: '/' | '/configure';
 }
 
+/** Paired paths for hreflang alternates (pt-BR is un-prefixed). */
+function alternatePaths(path: '/' | '/configure'): { pt: string; en: string } {
+  return { pt: path, en: path === '/' ? '/en' : '/en/configure' };
+}
+
 /** Document shell shared by both pages. */
 export function pageShell(meta: PageMeta, body: string): string {
+  const locale = meta.locale ?? DEFAULT_LOCALE;
+  const base = (meta.baseUrl ?? 'https://subalchemy.local').replace(/\/+$/, '');
+  const alts = alternatePaths(meta.path);
+  const servedPath = locale === 'en' ? (meta.path === '/' ? '/en' : '/en/configure') : meta.path;
+  const ogLocale = locale === 'en' ? 'en_US' : 'pt_BR';
+  const ogAlt = locale === 'en' ? 'pt_BR' : 'en_US';
   return `<!doctype html>
-<html lang="pt-BR">
+<html lang="${locale}">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
 <title>${esc(meta.title)}</title>
 <meta name="description" content="${esc(meta.description)}">
+<link rel="canonical" href="${esc(base)}${esc(servedPath)}">
+<link rel="alternate" hreflang="pt-BR" href="${esc(base)}${esc(alts.pt)}">
+<link rel="alternate" hreflang="en" href="${esc(base)}${esc(alts.en)}">
+<link rel="alternate" hreflang="x-default" href="${esc(base)}${esc(alts.pt)}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="preload" href="/assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/app.css">
-${meta.path === '/' ? ogTags() : ''}
+${meta.path === '/' ? ogTags(meta, base, servedPath, ogLocale, ogAlt) : ''}
 </head>
 <body data-page="${esc(meta.path)}">
 ${body}
+<script type="application/json" id="i18n-data">${escJson(JSON.stringify(clientBundle(locale)))}</script>
 <script src="/assets/app.js" defer></script>
 </body>
 </html>`;
 }
 
-function ogTags(): string {
-  return `<meta property="og:title" content="SubAlchemy — Suas legendas, completas em qualquer tela.">
-<meta property="og:description" content="Addon de legendas para Stremio: 5 fontes, conversão para SRT em tempo real, seguro para Tizen e Android TV.">
-<meta property="og:image" content="/assets/og.svg">
+function ogTags(meta: PageMeta, base: string, servedPath: string, ogLocale: string, ogAlt: string): string {
+  const title = t(meta.locale ?? DEFAULT_LOCALE, 'meta.landing.title');
+  const desc = t(meta.locale ?? DEFAULT_LOCALE, 'meta.landing.ogDesc');
+  return `<meta property="og:title" content="${esc(title)}">
+<meta property="og:description" content="${esc(desc)}">
+<meta property="og:url" content="${esc(base)}${esc(servedPath)}">
+<meta property="og:image" content="${esc(base)}/assets/og.svg">
 <meta property="og:image:type" content="image/svg+xml">
 <meta property="og:type" content="website">
-<meta property="og:locale" content="pt_BR">`;
+<meta property="og:locale" content="${ogLocale}">
+<meta property="og:locale:alternate" content="${ogAlt}">`;
 }
 
 /** Inline brand badge (identical geometry to logo.svg). */
-export function brandBadge(size = 40): string {
-  return `<svg class="badge" width="${size}" height="${size}" viewBox="0 0 120 120" role="img" aria-label="Símbolo do SubAlchemy">
+export function brandBadge(size = 40, label = 'SubAlchemy symbol'): string {
+  return `<svg class="badge" width="${size}" height="${size}" viewBox="0 0 120 120" role="img" aria-label="${esc(label)}">
 <circle cx="60" cy="60" r="55" fill="var(--surface)" stroke="url(#ringGold)" stroke-width="4"/>
 <defs><linearGradient id="ringGold" x1="0" y1="0" x2="1" y2="1">
 <stop offset="0" stop-color="#F0B429"/><stop offset="1" stop-color="#FFC94D"/>

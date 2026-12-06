@@ -15,8 +15,10 @@
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "build:bin": "bun run scripts/build-bin.ts",
+    "build:desktop": "bun run scripts/build-desktop.ts",
+    "build": "bun run scripts/build.ts",
     "embed": "bun run scripts/embed-assets.ts",
-    "release": "bun run typecheck && bun test && bun run build:bin",
+    "release": "bun run scripts/release.ts",
     "verify": "bun run typecheck && bun test && bun run scripts/verify.ts"
   },
   "dependencies": {

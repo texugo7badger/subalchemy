@@ -1,0 +1,19 @@
+1
+00:00:01,000 --> 00:00:02,500
+Olá, esta é a primeira fala.
+
+2
+00:00:03,000 --> 00:00:04,000
+Support us and become VIP member
+
+3
+00:00:05,000 --> 00:00:06,500
+Legendas por SubAlchemy
+
+4
+00:00:07,000 --> 00:00:08,500
+[risos]
+
+5
+00:00:09,000 --> 00:00:10,500
+A segunda fala tem acentuação: coração, ação, não.

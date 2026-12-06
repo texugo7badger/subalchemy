@@ -43,7 +43,7 @@ function usesCp1252Range(buf: Uint8Array): boolean {
 
 function finalize(text: string, encoding: string, confidence: number): DecodeResult {
   const cleaned = text
-    .replace(/\uFEFF/g, '')
+    .replace(/﻿/g, '')
     .replace(/\r\n/g, '\n')
     .replace(/\r/g, '\n');
   return { text: cleaned, encoding, confidence };

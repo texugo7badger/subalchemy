@@ -1,0 +1,22 @@
+WEBVTT
+Kind: captions
+Language: pt-BR
+
+NOTE This comment block must be dropped by the converter
+
+STYLE
+::cue { color: gold; }
+
+REGION
+id:bottom
+width:80%
+
+cue-1
+00:00:01.000 --> 00:00:03.500
+<v Ana>Olá, mundo &amp; bem-vindos.</v>
+
+00:00:04.000 --> 00:00:06.000
+<c.yellow>Segunda</c> linha <i>em itálico</i>.
+
+00:00:07.000 --> 00:00:09.000
+<00:00:07.500>Timestamp inline removido

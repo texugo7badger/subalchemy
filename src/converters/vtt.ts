@@ -48,7 +48,7 @@ function cleanCueText(raw: string): string {
 
 export function parseVtt(content: string): SrtCue[] {
   if (!content) return [];
-  const lines = content.replace(/^\uFEFF/, '').replace(/\r\n?/g, '\n').split('\n');
+  const lines = content.replace(/^﻿/, '').replace(/\r\n?/g, '\n').split('\n');
   const cues: SrtCue[] = [];
   let i = 0;
 

@@ -1,0 +1,427 @@
+/**
+ * i18n dictionary for the SubAlchemy UI — single source of copy truth.
+ *
+ * Locales: pt-BR (default) and en. Copy is hand-written in both languages —
+ * no machine-translation feel. Brand/product names (SubAlchemy, Stremio, SRT,
+ * VTT, ASS, SSA, Tizen, Kitsu) stay unchanged in every locale.
+ *
+ * Parity is enforced three ways:
+ *  - `CopyKey` is derived from the pt-BR dictionary, so `en` must redeclare
+ *    every key (missing key = compile error, never a silent fallback);
+ *  - `assertKeyParity()` re-checks at runtime for tests/evidence;
+ *  - `t()` throws on an unknown key instead of rendering it raw.
+ */
+
+import { LANGUAGE_NAMES } from '../config/constants';
+import { LANGUAGES_UI } from './tokens';
+
+export const LOCALES = ['pt-BR', 'en'] as const;
+export type Locale = (typeof LOCALES)[number];
+export const DEFAULT_LOCALE: Locale = 'pt-BR';
+
+/** Cookie that persists the explicit UI choice (1 year, SameSite=Lax). */
+export const LANG_COOKIE = 'sa_lang';
+
+export function isLocale(value: unknown): value is Locale {
+  return value === 'pt-BR' || value === 'en';
+}
+
+/** Canonical URL path for a locale (pt-BR is un-prefixed). */
+export function pathForLocale(locale: Locale, base: '/' | '/configure'): string {
+  return locale === DEFAULT_LOCALE ? base : base === '/' ? '/en' : '/en/configure';
+}
+
+const ptBR = {
+  // Shared chrome
+  'skip.toContent': 'Pular para o conteúdo',
+  'nav.main': 'Principal',
+  'nav.releases': 'Releases',
+  'nav.configure': 'Configurar addon',
+  'nav.backHome': '← Voltar ao início',
+  'lang.switcherAria': 'Idioma da interface',
+  'badge.aria': 'Símbolo do SubAlchemy',
+  'footer.madeBy': 'feito por',
+
+  // Meta
+  'meta.landing.title': 'SubAlchemy — Suas legendas, completas em qualquer tela.',
+  'meta.landing.desc':
+    'Addon de legendas para Stremio: 5 fontes, 23 idiomas, conversão para SRT em tempo real e compatível com Tizen e Android TV.',
+  'meta.landing.ogDesc':
+    'Addon de legendas para Stremio: 5 fontes, conversão para SRT em tempo real, seguro para Tizen e Android TV.',
+  'meta.configure.title': 'Configurar — SubAlchemy',
+  'meta.configure.desc': 'Escolha os idiomas, adicione chaves de API opcionais e instale o addon no Stremio.',
+
+  // Landing — hero
+  'hero.eyebrow': 'Addon para Stremio · v{v}',
+  'hero.titlePre': 'Sua central de ',
+  'hero.titleAccent': 'legendas',
+  'hero.titlePost': ' para o Stremio',
+  'hero.lead':
+    'Cinco fontes, 23 idiomas e conversão para SRT em tempo real. A TV da sala entende tudo — sem formato estranho, sem legenda do episódio errado.',
+  'hero.ctaDownload': 'Baixar para o meu PC',
+  'hero.ctaGithub': 'Ver no GitHub',
+  'hero.note1': 'Roda no seu PC ou VPS, sem serviço em segundo plano',
+  'hero.note2': 'Cabeçalhos seguros para Tizen e Android TV',
+  'hero.note3': 'Rejeição dura de episódio errado',
+  'hero.sceneAria': 'Legendas VTT, ASS, SSA, ZIP e XZ entram no caldeirão e saem como SRT limpo',
+
+  // Landing — problem
+  'problem.h2': 'O problema',
+  'problem.lead': 'Baixar a legenda é fácil. Fazer a TV da sala abrir essa legenda é que é difícil.',
+  'problem.1.t': 'Tizen e Android TV só aceitam SRT',
+  'problem.1.d':
+    'Formatos modernos como VTT, ASS e SSA chegam travados no player da TV. O SubAlchemy converte tudo para SRT limpo antes de servir.',
+  'problem.2.t': 'Legendas compactadas e com encoding torto',
+  'problem.2.d':
+    'ZIP, XZ e GZ são abertos na hora; ISO-8859-1, CP1251 e afins são detectados e convertidos para UTF-8.',
+  'problem.3.t': 'Episódio errado na hora de assistir',
+  'problem.3.d':
+    'A pontuação de correspondência domina a temporada e o episódio, penaliza SDH e rejeita de vez candidatos fora da janela de tempo.',
+
+  // Landing — how it works
+  'how.h2': 'Como funciona',
+  'how.1.t': 'Instale no seu PC',
+  'how.1.d':
+    'Um binário único para Windows, Linux ou macOS. Roda em primeiro plano e serve a rede local — nada de bandeja ou daemon.',
+  'how.2.t': 'Configure os idiomas',
+  'how.2.d':
+    'Na página /configure, escolha até 3 idiomas por prioridade e, se quiser, adicione chaves de API das fontes.',
+  'how.3.t': 'Instale no Stremio',
+  'how.3.d':
+    'Escaneie o QR code ou toque em “Instalar no Stremio”. O addon já entra configurado na sua conta.',
+
+  // Landing — providers
+  'fonts.h2': 'Cinco fontes, uma resposta por idioma',
+  'fonts.leadPre': 'Cada busca consulta todas as fontes em paralelo e devolve o melhor resultado ',
+  'fonts.leadAccent': 'por idioma pedido',
+  'fonts.leadPost': ' — até 3 idiomas por vez.',
+  'prov.opensubtitles.d': 'A maior base aberta; opcional com chave da API.',
+  'prov.animetosho.d': 'Fan legends para anime, sem chave.',
+  'prov.subdl.d': 'Grande acervo multilíngue; chave opcional.',
+  'prov.subsource.d': 'Comunidade ativa; chave opcional.',
+  'prov.wyzie.d': 'Busca rápida e leve; chave opcional.',
+
+  // Landing — languages cloud
+  'langs.h2': '23 idiomas, com as variações que importam',
+  'langs.lead':
+    'Português do Brasil, português de Portugal e português neutro são tratados como alvos distintos — nunca colapsados num só código.',
+
+  // Landing — install
+  'inst.h2': 'Instalação em 3 abas',
+  'inst.lead': 'Baixe o binário da versão {v} e execute na pasta que preferir. Não há instalador: é um arquivo só.',
+  'inst.tablistAria': 'Sistemas operacionais',
+  'inst.win.p1': 'Abra o PowerShell e baixe o executável:',
+  'inst.win.p2':
+    'Depois execute <code>subalchemy-windows-x64.exe</code> — o servidor sobe em <code>http://localhost:7777</code>.',
+  'inst.linux.p1': 'Para Raspberry Pi ou arm64, troque <code>subalchemy-linux-x64</code> por <code>subalchemy-linux-arm64</code>.',
+  'inst.macos.p1': 'Em Macs Intel, use <code>subalchemy-darwin-x64</code>.',
+
+  // Landing — VPS
+  'vps.h2': 'Ou deixe num VPS',
+  'vps.lead': 'Para nunca depender do PC ligado, suba a imagem Docker no servidor:',
+  'vps.note': 'O manifesto usa o domínio do VPS em vez do IP da rede local.',
+
+  // Landing — final CTA
+  'cta2.h2': 'Pronto para transformar suas legendas?',
+  'cta2.lead': 'Configure os idiomas, escaneie o QR e assista.',
+  'cta2.btnConfigure': 'Configurar agora',
+  'cta2.btnSource': 'Código-fonte',
+
+  // Landing — FAQ
+  'faq.h2': 'Perguntas frequentes',
+  'faq.1.q': 'Preciso de chave de API?',
+  'faq.1.a':
+    'Não para começar: AnimeTosho, SubDL, SubSource e Wyzie funcionam sem chave (com limites). A chave do OpenSubtitles é opcional e amplia o acervo.',
+  'faq.2.q': 'Funciona na TV Samsung (Tizen)?',
+  'faq.2.a':
+    'Sim. O servidor entrega o SRT com cabeçalhos e nomes de arquivo que os players de Tizen e Android TV aceitam, evitando “legenda não suportada”.',
+  'faq.3.q': 'Os dados passam por terceiros?',
+  'faq.3.a':
+    'As buscas vão direto do seu servidor para as fontes de legendas. Chaves de API ficam no seu disco, criptografadas na URL de instalação, e nunca aparecem em logs.',
+  'faq.4.q': 'Precisa de internet o tempo todo?',
+  'faq.4.a':
+    'Sim, para buscar legendas novas. As respostas ficam em cache por 12 horas, então replays imediatos não repetem a busca.',
+  'faq.5.q': 'Roda em qual sistema?',
+  'faq.5.a': 'Windows (x64), Linux (x64 e arm64) e macOS (x64 e arm64). Para VPS, há imagem Docker pronta.',
+
+  // Configure
+  'cfg.h1': 'Configurar o SubAlchemy',
+  'cfg.lead': 'Três passos e o addon entra no Stremio já configurado. Tudo fica no seu servidor.',
+  'cfg.langs.h2': '1 · Idiomas por prioridade',
+  'cfg.langs.lead':
+    'Escolha até 3. O primeiro tem prioridade; os demais entram como reserva. A resposta traz o melhor resultado <em>por idioma</em>.',
+  'cfg.langs.filterLabel': 'Filtrar idiomas',
+  'cfg.langs.filterPlaceholder': 'Filtrar idiomas…',
+  'cfg.langs.groupAria': 'Idiomas disponíveis',
+  'cfg.langs.optional': 'opcional',
+  'cfg.keys.h2': '2 · Chaves de API',
+  'cfg.keys.h2Note': '(todas opcionais)',
+  'cfg.keys.keyLabel': 'Chave de API do {p}',
+  'cfg.keys.placeholder': 'Chave de API',
+  'cfg.keys.test': 'Testar',
+  'key.subdl.hint': 'Opcional. Pegue em subdl.com → API. Sem chave a fonte responde com limites.',
+  'key.subsource.hint': 'Opcional. Conta gratuita em subsource.net.',
+  'key.wyzie.hint': 'Opcional. Chave no painel do Wyzie.',
+  'key.opensubtitles.hint':
+    'Opcional, mas recomendado: maior acervo em português. Crie em opensubtitles.com → API keys.',
+  'cfg.adv.h2': '3 · Avançado',
+  'cfg.adv.label': 'Permitir correspondência legada',
+  'cfg.adv.note':
+    'Aceita candidatos fora dos critérios rígidos de episódio/tempo quando nada melhor é encontrado. Por padrão está desligado: um episódio errado é rejeitado de vez.',
+  'cfg.install.h2': 'Instalar no Stremio',
+  'cfg.install.step1': 'Salve a configuração — o link do manifesto é gerado com criptografia.',
+  'cfg.install.step2': 'Escaneie o QR no celular com o Stremio aberto, ou toque no botão dourado.',
+  'cfg.install.step3': 'Ative o addon no catálogo e assista.',
+  'cfg.install.urlLabel': 'URL do manifesto',
+  'cfg.install.urlPlaceholder': 'Configure e salve para gerar',
+  'cfg.install.copyAria': 'Copiar URL do manifesto',
+  'cfg.install.qrAria': 'QR code do manifesto para instalar no Stremio',
+  'cfg.install.qrNote':
+    'Aponte a câmera do celular. O QR só aparece quando o servidor está num endereço de rede local.',
+  'cfg.install.save': 'Salvar e gerar link',
+  'cfg.install.install': 'Instalar no Stremio',
+  'cfg.install.note':
+    'A URL de instalação carrega sua configuração criptografada — ninguém além do seu servidor consegue ler as chaves.',
+
+  // Client-side strings (injected as JSON for app.js)
+  'client.copied': 'Copiado',
+  'client.copyCommand': 'Copiar comando',
+  'client.chipsStatus': '{n} de {max} idiomas escolhidos.',
+  'client.chipsOrder': ' Ordem: ',
+  'client.keyEmpty': 'Digite uma chave primeiro.',
+  'client.keyTesting': 'Testando…',
+  'client.keyOk': 'Chave válida.',
+  'client.keyRefused': 'Chave recusada pelo provedor.',
+  'client.keyProviderError': 'Não foi possível contactar o provedor.',
+  'client.keyNetwork': 'Não foi possível falar com o servidor.',
+  'client.saveEmpty': 'Escolha pelo menos um idioma',
+  'client.saveError': 'Erro ao gerar o link — o servidor respondeu mal.',
+} as const;
+
+export type CopyKey = keyof typeof ptBR;
+
+/** English copy — typed against the pt-BR keys: a missing key is a compile error. */
+const en: Record<CopyKey, string> = {
+  // Shared chrome
+  'skip.toContent': 'Skip to content',
+  'nav.main': 'Main',
+  'nav.releases': 'Releases',
+  'nav.configure': 'Configure the addon',
+  'nav.backHome': '← Back to home',
+  'lang.switcherAria': 'Interface language',
+  'badge.aria': 'SubAlchemy symbol',
+  'footer.madeBy': 'made by',
+
+  // Meta
+  'meta.landing.title': 'SubAlchemy — Your subtitles, complete on any screen.',
+  'meta.landing.desc':
+    'Subtitle addon for Stremio: 5 sources, 23 languages, real-time SRT conversion, and safe for Tizen and Android TV.',
+  'meta.landing.ogDesc':
+    'Subtitle addon for Stremio: 5 sources, real-time SRT conversion, safe for Tizen and Android TV.',
+  'meta.configure.title': 'Configure — SubAlchemy',
+  'meta.configure.desc': 'Pick your languages, add optional API keys and install the addon in Stremio.',
+
+  // Landing — hero
+  'hero.eyebrow': 'Stremio addon · v{v}',
+  'hero.titlePre': 'Your ',
+  'hero.titleAccent': 'subtitle',
+  'hero.titlePost': ' hub for Stremio',
+  'hero.lead':
+    'Five sources, 23 languages and real-time SRT conversion. Your living-room TV understands everything — no odd formats, no subtitles for the wrong episode.',
+  'hero.ctaDownload': 'Download for my PC',
+  'hero.ctaGithub': 'View on GitHub',
+  'hero.note1': 'Runs on your PC or VPS, with no background service',
+  'hero.note2': 'TV-safe headers for Tizen and Android TV',
+  'hero.note3': 'Hard rejection of wrong episodes',
+  'hero.sceneAria': 'VTT, ASS, SSA, ZIP and XZ subtitles flow into the cauldron and come out as clean SRT',
+
+  // Landing — problem
+  'problem.h2': 'The problem',
+  'problem.lead': 'Downloading a subtitle is easy. Making your living-room TV open it is the hard part.',
+  'problem.1.t': 'Tizen and Android TV only accept SRT',
+  'problem.1.d':
+    'Modern formats like VTT, ASS and SSA arrive stuck in the TV player. SubAlchemy converts everything to clean SRT before serving it.',
+  'problem.2.t': 'Compressed subtitles with broken encodings',
+  'problem.2.d':
+    'ZIP, XZ and GZ archives are opened on the spot; ISO-8859-1, CP1251 and friends are detected and converted to UTF-8.',
+  'problem.3.t': 'The wrong episode when you sit down to watch',
+  'problem.3.d':
+    'Match scoring dominates on season and episode, penalizes SDH, and outright rejects candidates outside the timing window.',
+
+  // Landing — how it works
+  'how.h2': 'How it works',
+  'how.1.t': 'Install on your PC',
+  'how.1.d':
+    'A single binary for Windows, Linux or macOS. It runs in the foreground and serves your local network — no tray icon, no daemon.',
+  'how.2.t': 'Configure the languages',
+  'how.2.d':
+    'On the /configure page, pick up to 3 languages by priority and, if you like, add API keys for the sources.',
+  'how.3.t': 'Install in Stremio',
+  'how.3.d':
+    'Scan the QR code or tap “Install in Stremio”. The addon lands in your account already configured.',
+
+  // Landing — providers
+  'fonts.h2': 'Five sources, one answer per language',
+  'fonts.leadPre': 'Every search queries all sources in parallel and returns the best result ',
+  'fonts.leadAccent': 'per requested language',
+  'fonts.leadPost': ' — up to 3 languages at a time.',
+  'prov.opensubtitles.d': 'The largest open catalog; optional with an API key.',
+  'prov.animetosho.d': 'Fan subtitles for anime, no key needed.',
+  'prov.subdl.d': 'Large multilingual catalog; optional key.',
+  'prov.subsource.d': 'Active community; optional key.',
+  'prov.wyzie.d': 'Fast, lightweight search; optional key.',
+
+  // Landing — languages cloud
+  'langs.h2': '23 languages, with the variants that matter',
+  'langs.lead':
+    'Brazilian Portuguese, European Portuguese and neutral Portuguese are treated as distinct targets — never collapsed into a single code.',
+
+  // Landing — install
+  'inst.h2': 'Installation in 3 tabs',
+  'inst.lead': 'Download the v{v} binary and run it from whichever folder you prefer. There is no installer: it is a single file.',
+  'inst.tablistAria': 'Operating systems',
+  'inst.win.p1': 'Open PowerShell and download the executable:',
+  'inst.win.p2':
+    'Then run <code>subalchemy-windows-x64.exe</code> — the server comes up at <code>http://localhost:7777</code>.',
+  'inst.linux.p1': 'For Raspberry Pi or arm64, replace <code>subalchemy-linux-x64</code> with <code>subalchemy-linux-arm64</code>.',
+  'inst.macos.p1': 'On Intel Macs, use <code>subalchemy-darwin-x64</code>.',
+
+  // Landing — VPS
+  'vps.h2': 'Or host it on a VPS',
+  'vps.lead': 'So your PC never has to stay on, run the Docker image on a server:',
+  'vps.note': 'The manifest uses the VPS domain instead of the LAN IP.',
+
+  // Landing — final CTA
+  'cta2.h2': 'Ready to transform your subtitles?',
+  'cta2.lead': 'Configure the languages, scan the QR and watch.',
+  'cta2.btnConfigure': 'Configure now',
+  'cta2.btnSource': 'Source code',
+
+  // Landing — FAQ
+  'faq.h2': 'Frequently asked questions',
+  'faq.1.q': 'Do I need an API key?',
+  'faq.1.a':
+    'Not to get started: AnimeTosho, SubDL, SubSource and Wyzie work without a key (within their limits). The OpenSubtitles key is optional and widens the catalog.',
+  'faq.2.q': 'Does it work on a Samsung TV (Tizen)?',
+  'faq.2.a':
+    'Yes. The server serves the SRT with headers and file names that Tizen and Android TV players accept, avoiding “subtitle not supported”.',
+  'faq.3.q': 'Does my data pass through third parties?',
+  'faq.3.a':
+    'Searches go straight from your server to the subtitle sources. API keys stay on your disk, encrypted inside the install URL, and never appear in logs.',
+  'faq.4.q': 'Does it need internet all the time?',
+  'faq.4.a':
+    'Yes, to fetch new subtitles. Responses are cached for 12 hours, so immediate replays do not repeat the search.',
+  'faq.5.q': 'Which systems does it run on?',
+  'faq.5.a': 'Windows (x64), Linux (x64 and arm64) and macOS (x64 and arm64). For a VPS, a ready-made Docker image is available.',
+
+  // Configure
+  'cfg.h1': 'Configure SubAlchemy',
+  'cfg.lead': 'Three steps and the addon lands in Stremio already configured. Everything stays on your server.',
+  'cfg.langs.h2': '1 · Languages by priority',
+  'cfg.langs.lead':
+    'Pick up to 3. The first has priority; the others act as backups. The response carries the best result <em>per language</em>.',
+  'cfg.langs.filterLabel': 'Filter languages',
+  'cfg.langs.filterPlaceholder': 'Filter languages…',
+  'cfg.langs.groupAria': 'Available languages',
+  'cfg.langs.optional': 'optional',
+  'cfg.keys.h2': '2 · API keys',
+  'cfg.keys.h2Note': '(all optional)',
+  'cfg.keys.keyLabel': 'API key for {p}',
+  'cfg.keys.placeholder': 'API key',
+  'cfg.keys.test': 'Test',
+  'key.subdl.hint': 'Optional. Get one at subdl.com → API. Without a key the source responds with limits.',
+  'key.subsource.hint': 'Optional. Free account at subsource.net.',
+  'key.wyzie.hint': 'Optional. Key in the Wyzie panel.',
+  'key.opensubtitles.hint':
+    'Optional but recommended: the largest Portuguese catalog. Create one at opensubtitles.com → API keys.',
+  'cfg.adv.h2': '3 · Advanced',
+  'cfg.adv.label': 'Allow legacy matching',
+  'cfg.adv.note':
+    'Accepts candidates outside the strict episode/timing criteria when nothing better is found. Off by default: a wrong episode is rejected outright.',
+  'cfg.install.h2': 'Install in Stremio',
+  'cfg.install.step1': 'Save the configuration — the manifest link is generated with encryption.',
+  'cfg.install.step2': 'Scan the QR with your phone while Stremio is open, or tap the gold button.',
+  'cfg.install.step3': 'Enable the addon in the catalog and watch.',
+  'cfg.install.urlLabel': 'Manifest URL',
+  'cfg.install.urlPlaceholder': 'Configure and save to generate',
+  'cfg.install.copyAria': 'Copy manifest URL',
+  'cfg.install.qrAria': 'Manifest QR code to install in Stremio',
+  'cfg.install.qrNote':
+    'Point your phone camera at it. The QR only appears when the server is on a local-network address.',
+  'cfg.install.save': 'Save and generate link',
+  'cfg.install.install': 'Install in Stremio',
+  'cfg.install.note':
+    'The install URL carries your configuration encrypted — no one but your server can read the keys.',
+
+  // Client-side strings
+  'client.copied': 'Copied',
+  'client.copyCommand': 'Copy command',
+  'client.chipsStatus': '{n} of {max} languages selected.',
+  'client.chipsOrder': ' Order: ',
+  'client.keyEmpty': 'Type a key first.',
+  'client.keyTesting': 'Testing…',
+  'client.keyOk': 'Key accepted.',
+  'client.keyRefused': 'The provider rejected the key.',
+  'client.keyProviderError': 'Could not contact the provider.',
+  'client.keyNetwork': 'Could not reach the server.',
+  'client.saveEmpty': 'Choose at least one language',
+  'client.saveError': 'Could not generate the link — the server responded badly.',
+};
+
+export const dictionaries: Record<Locale, Record<CopyKey, string>> = {
+  'pt-BR': ptBR,
+  en,
+};
+
+/** Runtime parity check — returns the list of mismatches (empty means OK). */
+export function assertKeyParity(): string[] {
+  const pt = Object.keys(dictionaries['pt-BR']).sort();
+  const enKeys = Object.keys(dictionaries.en).sort();
+  const problems: string[] = [];
+  for (const key of pt) if (!(key in dictionaries.en)) problems.push(`en missing: ${key}`);
+  for (const key of enKeys) if (!(key in dictionaries['pt-BR'])) problems.push(`en extra: ${key}`);
+  return problems;
+}
+
+/**
+ * Translate with `{var}` interpolation. An unknown key throws — a raw key
+ * must never reach the HTML (compile-time keys make this nearly impossible,
+ * and the throw keeps dynamic keys honest too).
+ */
+export function t(locale: Locale, key: CopyKey, vars?: Record<string, string | number>): string {
+  const dict = dictionaries[locale];
+  const value = dict[key];
+  if (value === undefined) throw new Error(`i18n: unknown key "${key}" for locale "${locale}"`);
+  if (!vars) return value;
+  return value.replace(/\{(\w+)\}/g, (m, name) =>
+    name in vars ? String(vars[name]) : m,
+  );
+}
+
+/** Display label for a subtitle language code, in the UI locale. */
+export function languageLabel(code: string, locale: Locale): string {
+  if (locale === 'en') return LANGUAGE_NAMES[code] ?? code;
+  return LANGUAGES_UI.find((l) => l.code === code)?.label ?? LANGUAGE_NAMES[code] ?? code;
+}
+
+/**
+ * Strings app.js needs at runtime. The server embeds them as
+ * `<script type="application/json" id="i18n-data">` per page render, so the
+ * static JS bundle stays locale-agnostic.
+ */
+export function clientBundle(locale: Locale): Record<string, string> {
+  return {
+    copied: t(locale, 'client.copied'),
+    copyCommand: t(locale, 'client.copyCommand'),
+    chipsStatus: t(locale, 'client.chipsStatus'),
+    chipsOrder: t(locale, 'client.chipsOrder'),
+    keyEmpty: t(locale, 'client.keyEmpty'),
+    keyTesting: t(locale, 'client.keyTesting'),
+    keyOk: t(locale, 'client.keyOk'),
+    keyRefused: t(locale, 'client.keyRefused'),
+    keyProviderError: t(locale, 'client.keyProviderError'),
+    keyNetwork: t(locale, 'client.keyNetwork'),
+    saveEmpty: t(locale, 'client.saveEmpty'),
+    saveError: t(locale, 'client.saveError'),
+  };
+}

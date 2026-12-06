@@ -1,14 +1,21 @@
 /**
- * Cinemeta (Stremio) metadata lookup: title, runtime and year for an IMDb id.
+ * Cinemeta (Stremio) metadata — standalone module, NOT a Provider.
  *
- * Two surfaces over one shared cache:
- *  - `getCinemetaMeta(imdbId, type)` / `getCinemetaTitle(imdbId, type)` — primary;
- *  - `createCinemetaClient()` — factory form for callers/tests, adapting the
- *    argument order to `getMeta(type, imdbId)`.
+ * Spec surface:
+ *  - `TitleMeta` — resolved facts; `runtimeMin`/`year` are omitted when absent;
+ *  - `fetchCinemeta(type, id, opts?)` → `TitleMeta | null` via base's retrying
+ *    fetch (spec: `fetchWithRetry` imported from '../providers/base' — base
+ *    exports that contract as `request`: explicit timeout + one retry on
+ *    429/5xx);
+ *  - 10-minute module-level cache: Map, bounded at 200 entries, key `type:id`;
+ *  - `clearCinemetaCache()` for tests.
  *
- * Failure-tolerant layer: every failure resolves to null and is never thrown
- * to the caller. Successful lookups are cached in memory for 10 minutes;
- * failures are NOT cached, so a transient error retries on the next call.
+ * Failure contract: non-200, bad JSON, abort and timeout all resolve to null —
+ * fetchCinemeta never throws and never logs a response body.
+ *
+ * Compatibility surface kept for existing callers:
+ *  - `getCinemetaMeta(imdbId, type)` / `getCinemetaTitle(imdbId, type)`;
+ *  - `createCinemetaClient()` → { getMeta, getTitle, clearCache }.
  */
 
 import { createLogger } from '../logging/logger';
@@ -17,44 +24,64 @@ import { request } from '../providers/base';
 const BASE_URL = 'https://v3-cinemeta.strem.io/meta';
 const TIMEOUT_MS = 5_000;
 const CACHE_TTL_MS = 10 * 60_000;
+/** Hard cap on cached lookups; the oldest insertion is evicted first. */
+const CACHE_MAX = 200;
 
-const logger = createLogger('info', { provider: 'cinemeta' });
+const log = createLogger('info', { provider: 'cinemeta' });
 
-/** Resolved Cinemeta facts; null fields were absent or invalid upstream. */
-export interface CinemetaResult {
-  name: string | null;
-  runtimeMin: number | null;
-  year: number | null;
+/** Resolved Cinemeta facts; optional fields are omitted when absent. */
+export interface TitleMeta {
+  name: string;
+  year?: number;
+  runtimeMin?: number;
 }
 
-export interface CinemetaClient {
-  getMeta(type: 'movie' | 'series', imdbId: string): Promise<CinemetaResult | null>;
-  getTitle(type: 'movie' | 'series', imdbId: string): Promise<string | null>;
-  clearCache(): void;
+export interface CinemetaFetchOptions {
+  signal?: AbortSignal;
+  timeoutMs?: number;
 }
-
-/** Successful resolutions only — failures are never cached. */
-const cache = new Map<string, { at: number; value: CinemetaResult }>();
 
 interface CinemetaMetaPayload {
   name?: unknown;
-  runtime?: unknown;
   year?: unknown;
+  runtime?: unknown;
+}
+
+interface CacheEntry {
+  at: number;
+  value: TitleMeta;
+}
+
+/** Successful lookups only — failures are never cached, so they retry. */
+const cache = new Map<string, CacheEntry>();
+
+/** Drops every cached lookup (tests). */
+export function clearCinemetaCache(): void {
+  cache.clear();
+}
+
+function cacheSet(key: string, value: TitleMeta): void {
+  if (!cache.has(key) && cache.size >= CACHE_MAX) {
+    const oldest = cache.keys().next().value as string | undefined;
+    if (oldest !== undefined) cache.delete(oldest);
+  }
+  cache.set(key, { at: Date.now(), value });
 }
 
 /**
- * Parses Cinemeta runtime strings into whole minutes.
- * Handles '1h 48min', '1h 48m', '108 min' and plain numbers; invalid input
- * (or a non-positive result) yields null.
+ * Parses Cinemeta `runtime` into whole minutes.
+ * Accepts a number (148), a plain numeric string ("148") and duration
+ * strings ("148 min", "1h 20min", "108 min"). Invalid or non-positive
+ * input yields null so the caller can omit `runtimeMin`.
  */
-function parseRuntime(raw: unknown): number | null {
+export function parseRuntime(raw: unknown): number | null {
   if (typeof raw === 'number') {
     return Number.isFinite(raw) && raw > 0 ? Math.round(raw) : null;
   }
   if (typeof raw !== 'string') return null;
   const text = raw.trim();
   if (text === '') return null;
-  // Plain number: '108'.
+  // Plain number: "148".
   if (/^\d+(?:\.\d+)?$/.test(text)) {
     const value = Number(text);
     return value > 0 ? Math.round(value) : null;
@@ -68,10 +95,10 @@ function parseRuntime(raw: unknown): number | null {
   return total > 0 ? total : null;
 }
 
-/** Numeric year when finite; '2011' is accepted, '2011-2015' is not. */
+/** Numeric year when finite; "2011" is accepted, "2011-2015" is not. */
 function parseYear(raw: unknown): number | null {
   if (typeof raw === 'number') {
-    return Number.isFinite(raw) ? raw : null;
+    return Number.isFinite(raw) ? Math.round(raw) : null;
   }
   if (typeof raw !== 'string') return null;
   const text = raw.trim();
@@ -80,73 +107,90 @@ function parseYear(raw: unknown): number | null {
   return Number.isFinite(value) ? value : null;
 }
 
-/** Resolves title/runtime/year, or null on any failure (never throws). */
-export async function getCinemetaMeta(
-  imdbId: string,
+/**
+ * Resolves title/year/runtime for a Cinemeta id, or null on any failure.
+ * Never throws; never logs the response body.
+ */
+export async function fetchCinemeta(
   type: 'movie' | 'series',
-): Promise<CinemetaResult | null> {
+  id: string,
+  opts: CinemetaFetchOptions = {},
+): Promise<TitleMeta | null> {
   // Cinemeta only serves IMDb ids; anything else is a failure, not a request.
-  if (!/^tt\d+$/.test(imdbId)) return null;
+  if (!/^tt\d+$/.test(id)) return null;
 
-  const key = `${type}:${imdbId}`;
+  const key = `${type}:${id}`;
   const cached = cache.get(key);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;
 
   try {
     const res = await request(
-      `${BASE_URL}/${type}/${encodeURIComponent(imdbId)}.json`,
+      `${BASE_URL}/${type}/${encodeURIComponent(id)}.json`,
       { headers: { Accept: 'application/json' } },
-      { timeoutMs: TIMEOUT_MS },
+      { timeoutMs: opts.timeoutMs ?? TIMEOUT_MS, signal: opts.signal },
     );
     if (!res.ok) {
-      logger.warn('cinemeta request failed', { imdbId, type, status: res.status });
+      log.warn('cinemeta request failed', { imdbId: id, type, status: res.status });
       return null;
     }
     const body = (await res.json()) as { meta?: CinemetaMetaPayload } | null;
     const meta = body?.meta;
-    if (meta === null || meta === undefined || typeof meta !== 'object') {
-      logger.warn('cinemeta response missing meta', { imdbId, type });
+    if (!meta || typeof meta !== 'object') {
+      log.warn('cinemeta response missing meta', { imdbId: id, type });
       return null;
     }
-    const value: CinemetaResult = {
-      name: typeof meta.name === 'string' && meta.name.length > 0 ? meta.name : null,
-      runtimeMin: parseRuntime(meta.runtime),
-      year: parseYear(meta.year),
-    };
-    cache.set(key, { at: Date.now(), value });
+    const name = typeof meta.name === 'string' && meta.name.length > 0 ? meta.name : null;
+    if (name === null) {
+      log.warn('cinemeta response missing name', { imdbId: id, type });
+      return null;
+    }
+
+    const value: TitleMeta = { name };
+    const year = parseYear(meta.year);
+    if (year !== null) value.year = year;
+    const runtimeMin = parseRuntime(meta.runtime);
+    if (runtimeMin !== null) value.runtimeMin = runtimeMin;
+
+    cacheSet(key, value);
     return value;
   } catch (err) {
-    logger.warn('cinemeta lookup failed', {
-      imdbId,
+    // Never log the body: only the error's class name is safe here.
+    log.warn('cinemeta lookup failed', {
+      imdbId: id,
       type,
-      error: err instanceof Error ? err.message : String(err),
+      error: err instanceof Error ? err.name : 'unknown',
     });
     return null;
   }
 }
 
-/** Thin wrapper: resolved title only, or null. */
+/** Compatibility: (imdbId, type) argument order used by the routes layer. */
+export async function getCinemetaMeta(
+  imdbId: string,
+  type: 'movie' | 'series',
+): Promise<TitleMeta | null> {
+  return fetchCinemeta(type, imdbId);
+}
+
+/** Compatibility: resolved title only, or null. */
 export async function getCinemetaTitle(
   imdbId: string,
   type: 'movie' | 'series',
 ): Promise<string | null> {
-  const meta = await getCinemetaMeta(imdbId, type);
-  return meta?.name ?? null;
+  return (await fetchCinemeta(type, imdbId))?.name ?? null;
 }
 
-/**
- * Factory form of the same lookups, sharing the module-level cache.
- * Note the argument order: the client methods take `type` first.
- */
+export interface CinemetaClient {
+  getMeta(type: 'movie' | 'series', id: string): Promise<TitleMeta | null>;
+  getTitle(type: 'movie' | 'series', id: string): Promise<string | null>;
+  clearCache(): void;
+}
+
+/** Factory form (tests/legacy callers) sharing the module-level cache. */
 export function createCinemetaClient(): CinemetaClient {
   return {
-    getMeta: (type, imdbId) => getCinemetaMeta(imdbId, type),
-    getTitle: (type, imdbId) => getCinemetaTitle(imdbId, type),
+    getMeta: (type, id) => fetchCinemeta(type, id),
+    getTitle: async (type, id) => (await fetchCinemeta(type, id))?.name ?? null,
     clearCache: clearCinemetaCache,
   };
-}
-
-/** Drops all cached Cinemeta resolutions. */
-export function clearCinemetaCache(): void {
-  cache.clear();
 }

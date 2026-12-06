@@ -91,3 +91,14 @@ export function esc(value: string): string {
     .replace(/"/g, '&quot;')
     .replace(/'/g, '&#39;');
 }
+
+/**
+ * Safe JSON for embedding in a `<script type="application/json">` element.
+ * Script elements are raw text: HTML entities inside them are NOT decoded,
+ * so entity-escaping quotes here would break the client's JSON.parse. Instead
+ * we escape `<` and `>` as unicode escapes — neutralizes `</script>` and
+ * `<!--` breakouts while leaving every JSON structural character intact.
+ */
+export function escJson(value: string): string {
+  return value.replace(/</g, '\\u003c').replace(/>/g, '\\u003e').replace(/\u2028/g, '\\u2028').replace(/\u2029/g, '\\u2029');
+}

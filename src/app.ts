@@ -37,6 +37,15 @@ function isHtml(pathname: string): boolean {
   return pathname.endsWith('.html') || pathname.endsWith('/');
 }
 
+/** If-None-Match comparison for embedded assets (strong ETags, `*` allowed). */
+function etagMatches(header: string, etag: string): boolean {
+  for (const token of header.split(',')) {
+    const value = token.trim().replace(/^W\//, '');
+    if (value === '*' || value === etag) return true;
+  }
+  return false;
+}
+
 function headersFor(pathname: string): Record<string, string> {
   return {
     'Content-Type': mimeFor(pathname),
@@ -49,11 +58,20 @@ function headersFor(pathname: string): Record<string, string> {
  * Serve one asset: embedded map first (compiled binary), disk second (dev).
  * Returns null when the path escapes public/ or does not exist on disk.
  */
-export async function serveAsset(pathname: string): Promise<Response | null> {
+export async function serveAsset(pathname: string, ifNoneMatch?: string): Promise<Response | null> {
   const embedded = GENERATED_ASSETS[pathname];
   if (embedded) {
+    if (ifNoneMatch !== undefined && etagMatches(ifNoneMatch, embedded.etag)) {
+      return new Response(null, { status: 304, headers: { ETag: embedded.etag } });
+    }
     const bytes = Buffer.from(embedded.base64, 'base64');
-    return new Response(bytes, { headers: headersFor(pathname) });
+    return new Response(bytes, {
+      headers: {
+        ...headersFor(pathname),
+        ETag: embedded.etag,
+        'Content-Length': String(embedded.size),
+      },
+    });
   }
 
   const rel = pathname.replace(/^\/+/, '');
@@ -76,13 +94,14 @@ export function registerRoutes(
   // Config/API surface: health, version, providers, test-key, config store.
   registerApiRoutes(app, deps, services);
 
-  // UI: landing (pt-BR), /configure and its install-link endpoint.
+  // UI: bilingual landing + /configure (pt-BR default, /en English) and the
+  // install-link endpoint. Locale policy lives in ui/api.ts (sa_lang cookie).
   registerUiRoutes(app, deps);
 
   // Static passthrough. Specific routes above win; this is the last GET net.
   app.get('*', async (c) => {
-    const asset = await serveAsset(new URL(c.req.url).pathname);
+    const asset = await serveAsset(new URL(c.req.url).pathname, c.req.header('if-none-match'));
     if (asset) return asset;
-    return c.json({ error: 'not_found', message: 'Recurso não encontrado.' }, 404);
+    return c.json({ error: 'not_found', message: 'Not found.' }, 404);
   });
 }

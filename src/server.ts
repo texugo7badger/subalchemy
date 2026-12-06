@@ -14,6 +14,7 @@ import { createApiServices } from './routes/api';
 import { applySecurityHeaders, isHttpsRequest, UI_CSP } from './security/headers';
 import { TokenBucketLimiter, classifyRateLimit, clientIp } from './security/rateLimit';
 import { newRequestId } from './util/ids';
+import { compressResponse } from './util/compress';
 import type { AppEnv, AppMeta } from './types';
 
 const BODY_LIMIT_BYTES = 16 * 1024;
@@ -32,6 +33,17 @@ export function createApp(
 ): AppHandle {
   const app: AppHono = new Hono();
   const limiter = new TokenBucketLimiter();
+
+  // Outermost by design: compression runs on the way out, after every other
+  // middleware (request id, security headers, CSP, CORS) has stamped the
+  // response, so those headers survive the body swap.
+  app.use('*', async (c, next) => {
+    await next();
+    c.res = await compressResponse(c.res, {
+      acceptEncoding: c.req.header('accept-encoding'),
+      method: c.req.method,
+    });
+  });
 
   app.use('*', async (c, next) => {
     const incoming = c.req.header('x-request-id');

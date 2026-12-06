@@ -51,8 +51,8 @@ export const MANIFEST_CONFIG_FIELDS: ManifestConfigField[] = [
   {
     key: 'languages',
     type: 'text',
-    title: 'Languages',
-    description: 'Comma-separated, e.g. pt-br,en,es (max 3 used per request).',
+    title: 'Languages / Idiomas',
+    description: 'Comma-separated, e.g. pt-br,en,es (max 3 used per request). Separe por vírgula, ex.: pt-br,en,es.',
     default: 'pt-br,en',
     required: true,
   },
@@ -84,10 +84,8 @@ export const MANIFEST_CONFIG_FIELDS: ManifestConfigField[] = [
 ];
 
 const DESCRIPTION = [
-  'SubAlchemy aggregates subtitles from five providers (OpenSubtitles, AnimeTosho, SubDL, SubSource, Wyzie),',
-  'converts VTT/ASS/SSA/ZIP/XZ/GZ to clean SRT on the fly and serves TV-safe files to Stremio.',
-  '',
-  'Legendas em pt-BR e mais idiomas, convertidas automaticamente para SRT — roda no seu PC ou VPS.',
+  'SubAlchemy fetches subtitles from five providers and converts VTT/ASS/SSA/ZIP/XZ to clean SRT for Stremio, safe for Tizen and Android TV.',
+  'Legendas de cinco fontes convertidas para SRT na hora — rode no seu PC ou VPS.',
 ].join(' ');
 
 export interface BuildManifestOptions {

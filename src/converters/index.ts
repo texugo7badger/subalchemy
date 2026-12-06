@@ -9,7 +9,8 @@ import { maybeRetime } from './retime';
 import { cuesToSrt, parseSrtCues, validateCues, validateSrt, type SrtCue } from './validate';
 import { decompressXz } from './xz';
 import { gunzipSync } from 'fflate';
-import { safeFetch } from '../security/ssrf';
+import { isBlockedAddress, isBlockedHostname } from '../security/ssrf';
+import dns from 'node:dns';
 import type { ConversionMeta, SubtitleCandidate, SubtitleFormat } from '../types';
 
 export interface SubtitleInput extends Pick<SubtitleCandidate, 'url'> {
@@ -35,6 +36,33 @@ export interface ConvertResult {
 export type { ConversionMeta };
 
 const BROWSER_UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0';
+const DEFAULT_TIMEOUT_MS = 10_000;
+
+// SSRF guard: refuse loopback / private / link-local / metadata / multicast
+// hosts before any byte is fetched. Hostname literals are checked directly;
+// DNS names are resolved once and the resolved address is also checked.
+function hostnameIsBlocked(hostname: string): boolean {
+  if (isBlockedHostname(hostname)) return true;
+  if (/^[0-9.]+$/.test(hostname) || hostname.includes(':')) return isBlockedAddress(hostname);
+  return false;
+}
+
+async function urlIsBlocked(target: string): Promise<boolean> {
+  let host: string;
+  try {
+    host = new URL(target).hostname;
+  } catch {
+    return true;
+  }
+  if (hostnameIsBlocked(host)) return true;
+  try {
+    const { address } = await dns.promises.lookup(host, { all: false });
+    if (isBlockedAddress(address)) return true;
+  } catch {
+    // Unresolved hostname: let the fetch attempt fail on its own.
+  }
+  return false;
+}
 
 export function convertBuffer(
   bytes: Uint8Array,
@@ -115,7 +143,7 @@ export function convertBuffer(
     const rt = maybeRetime(cues, opts.expectedDurationMs);
     if (rt.retimed && rt.cues) {
       cues = rt.cues;
-      warnings.push('retimed');
+      warnings.push(`retimed:ratio=${(rt.ratio ?? 1).toFixed(4)}`);
     }
   }
 
@@ -126,6 +154,11 @@ export function convertBuffer(
   }
 
   const validation = validateCues(cues);
+  if (!validation.valid) {
+    // Spec gate: never serve a structurally invalid subtitle.
+    warn(`invalid:${validation.reason ?? 'unknown'}`);
+    return null;
+  }
   const meta: ConversionMeta = {
     sourceFormat: kind,
     encoding: decoded.encoding,
@@ -156,15 +189,24 @@ export async function convertToSrt(
 ): Promise<ConvertResult | null> {
   const url = source.url;
   if (!url) return null;
-  const timeout = opts.timeoutMs ?? 15_000;
+  const warn = opts.onWarn ?? ((): void => undefined);
+  if (await urlIsBlocked(url)) {
+    warn('ssrf-blocked');
+    return null;
+  }
+  const timeout = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
   let bytes: Uint8Array;
   try {
-    const downloaded = await safeFetch(url, {
-      timeoutMs: timeout,
-      maxBytes: opts.maxBytes ?? 25 * 1024 * 1024,
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), timeout);
+    const res = await fetch(url, {
+      signal: controller.signal,
       headers: { 'User-Agent': BROWSER_UA },
     });
-    bytes = downloaded.bytes;
+    clearTimeout(timer);
+    if (!res.ok) return null;
+    const buf = await res.arrayBuffer();
+    bytes = new Uint8Array(buf);
   } catch {
     return null;
   }

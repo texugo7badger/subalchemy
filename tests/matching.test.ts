@@ -5,6 +5,8 @@
  */
 
 import { describe, expect, test } from 'bun:test';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import {
   applySelect,
   detectEpisode,
@@ -201,5 +203,62 @@ describe('selection', () => {
     const out = applySelect(context, ['eng'], [cand({ language: 'eng', release: 'Show.S01E01' })]);
     expect(out.results.length).toBe(0);
     expect(out.rejected.length).toBe(1);
+  });
+
+  test('does not fall back to English when a requested language exists', () => {
+    const context = { season: 1, episode: 8 };
+    const out = applySelect(context, ['pob'], [
+      cand({ id: 'pob', language: 'pob', release: 'Show.S01E08' }),
+      cand({ id: 'eng', language: 'eng', release: 'Show.S01E08' }),
+    ]);
+    expect(out.results.map((r) => r.language)).toEqual(['pob']);
+    expect(out.results[0]!.fallback).toBe(false);
+  });
+});
+
+describe('release-name fixture matrix', () => {
+  type Case = { release: string; season: number; episode: number; expected: 0 | 1 | 2; label: string };
+  const cases = JSON.parse(
+    readFileSync(join(import.meta.dir, 'fixtures', 'release-names.json'), 'utf8'),
+  ) as Case[];
+
+  for (const item of cases) {
+    test(item.label, () => {
+      expect(episodeMatchScore(item.release, '', item.season, item.episode)).toBe(item.expected);
+    });
+  }
+});
+
+describe('hard rejection boundaries', () => {
+  const ctx = { season: 1, episode: 8, runtimeSec: 3000 };
+
+  test('duration ratio exactly 0.3 is rejected', () => {
+    const r = shouldHardReject(
+      cand({ release: 'Show.S01E08', validation: stats(200, 0, 900_000) }),
+      ctx,
+    );
+    expect(r.reject).toBe(true);
+    expect(r.reason).toContain('0.30');
+  });
+
+  test('first cue exactly at 180s is allowed, 200s is not', () => {
+    const atLimit = shouldHardReject(
+      cand({ release: 'Show.S01E08', validation: stats(200, 180_000, 2_700_000) }),
+      { ...ctx, runtimeSec: 2700 },
+    );
+    const beyond = shouldHardReject(
+      cand({ release: 'Show.S01E08', validation: stats(200, 200_000, 2_700_000) }),
+      { ...ctx, runtimeSec: 2700 },
+    );
+    expect(atLimit.reject).toBe(false);
+    expect(beyond.reject).toBe(true);
+  });
+
+  test('a movie request is never rejected for missing episode markers', () => {
+    const r = shouldHardReject(
+      cand({ release: 'Movie.2023.1080p', validation: stats(800, 0, 6_000_000) }),
+      { type: 'movie', runtimeSec: 6000 },
+    );
+    expect(r.reject).toBe(false);
   });
 });

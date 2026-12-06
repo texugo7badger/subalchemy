@@ -71,7 +71,6 @@ export function parseSrtCues(srt: string): Cue[] {
   }
   return cues;
 }
-
 export const parseSrt = parseSrtCues;
 
 export function buildSrt(cues: SrtCue[]): string {
@@ -83,7 +82,6 @@ export function buildSrt(cues: SrtCue[]): string {
   });
   return parts.length ? parts.join(LF + LF) + LF : '';
 }
-
 export const cuesToSrt = buildSrt;
 export const formatCues = buildSrt;
 

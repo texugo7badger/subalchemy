@@ -1,0 +1,54 @@
+# SubAlchemy — systemd unit for a NON-Docker VPS host.
+#
+# Install (see docs/DEPLOY.md § "Modo sem Docker"):
+#   sudo useradd --system --uid 10001 --home-dir /var/lib/subalchemy \
+#        --shell /usr/sbin/nologin subalchemy
+#   sudo install -m 644 deploy/subalchemy.service /etc/systemd/system/
+#   sudo systemctl daemon-reload && sudo systemctl enable --now subalchemy
+#
+# Secrets live in /etc/subalchemy/subalchemy.env (EnvironmentFile below).
+
+[Unit]
+Description=SubAlchemy subtitle server (Stremio addon)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=subalchemy
+Group=subalchemy
+
+# Mode is fixed here on purpose: it must be "server" in both the unit and
+# the env file so no EnvironmentFile precedence can flip it.
+Environment=SUBALCHEMY_MODE=server
+# Required: PORT/HOST/DATA_DIR/provider keys/ENCRYPTION_KEY.
+EnvironmentFile=/etc/subalchemy/subalchemy.env
+
+ExecStart=/usr/local/bin/subalchemy --server --no-open
+Restart=on-failure
+RestartSec=5
+TimeoutStopSec=20
+
+# --- Hardening -------------------------------------------------------------
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectControlGroups=true
+ProtectHostname=true
+ProtectClock=true
+RestrictSUIDSGID=true
+LockPersonality=true
+RestrictRealtime=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+CapabilityBoundingSet=
+AmbientCapabilities=
+UMask=0077
+# The only writable path (config, lock, cache live in DATA_DIR).
+ReadWritePaths=/var/lib/subalchemy
+
+[Install]
+WantedBy=multi-user.target

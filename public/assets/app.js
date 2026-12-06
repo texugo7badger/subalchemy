@@ -1,4 +1,6 @@
-/* SubAlchemy UI — vanilla JS, fetch only, no frameworks, no CDN. */
+/* SubAlchemy UI — vanilla JS, fetch only, no frameworks, no CDN.
+ * Locale-agnostic: user-visible strings come from the server-rendered
+ * #i18n-data JSON payload (see src/ui/i18n.ts clientBundle). */
 (() => {
   'use strict';
 
@@ -6,13 +8,18 @@
   const $$ = (sel, root = document) => Array.from(root.querySelectorAll(sel));
   const page = document.body.dataset.page;
 
+  /* ---------- Locale strings (injected per render) ---------- */
+  const I18N = (() => {
+    try { return JSON.parse($('#i18n-data')?.textContent ?? '{}'); } catch { return {}; }
+  })();
+
   /* ---------- Clipboard ---------- */
   function copyText(text, btn) {
     const done = () => {
       if (!btn) return;
       btn.classList.add('copied');
       const prev = btn.getAttribute('aria-label');
-      btn.setAttribute('aria-label', 'Copiado');
+      btn.setAttribute('aria-label', I18N.copied ?? 'Copied');
       setTimeout(() => { btn.classList.remove('copied'); if (prev) btn.setAttribute('aria-label', prev); }, 1500);
     };
     if (navigator.clipboard?.writeText) {
@@ -30,7 +37,7 @@
     $$('pre[data-copyable]').forEach((pre) => {
       const btn = document.createElement('button');
       btn.type = 'button'; btn.className = 'copy-btn';
-      btn.setAttribute('aria-label', 'Copiar comando');
+      btn.setAttribute('aria-label', I18N.copyCommand ?? 'Copy command');
       btn.innerHTML = '<svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M9 9h10v12H9z"/><path d="M5 3h10v4H7v10H5z" fill="none" stroke="currentColor" stroke-width="2"/></svg>';
       btn.addEventListener('click', () => copyText($('code', pre)?.textContent ?? '', btn));
       pre.appendChild(btn);
@@ -93,8 +100,12 @@
       chips.forEach((c) => {
         if (c.getAttribute('aria-pressed') !== 'true') $('.chip-order', c).textContent = '';
       });
-      if (status) status.textContent = `${chosen.length} de ${MAX_LANGS} idiomas escolhidos.` +
-        (chosen.length ? ' Ordem: ' + chosen.map((c) => c.textContent.replace(/^\d+/, '').trim()).join(' → ') : '');
+      if (status) {
+        const names = chosen.map((c) => c.textContent.replace(/^\d+/, '').trim());
+        status.textContent = (I18N.chipsStatus ?? '{n} of {max} languages selected.')
+          .replace('{n}', String(chosen.length)).replace('{max}', String(MAX_LANGS)) +
+          (chosen.length ? (I18N.chipsOrder ?? ' Order: ') + names.join(' → ') : '');
+      }
       state.languages = chosen.map((c) => c.dataset.lang);
     };
     chips.forEach((c) => {
@@ -123,16 +134,23 @@
     } };
   }
 
-  /* ---------- Configure: API key test ---------- */
+  /* ---------- Configure: API key test (server codes → localized messages) ---------- */
+  function localizedTestMessage(data) {
+    if (data.ok) return (I18N.keyOk ?? 'Key accepted.');
+    if (data.error === 'invalid_provider') return I18N.keyRefused ?? data.message;
+    if (data.error === 'provider_unreachable') return I18N.keyProviderError ?? data.message;
+    return I18N.keyRefused ?? data.message;
+  }
+
   function initKeyTests(state) {
     $$('.btn-test').forEach((btn) => {
       const out = $(`[data-result="${btn.dataset.provider}"]`);
+      const input = document.getElementById(`key-${btn.dataset.provider}`);
       btn.addEventListener('click', async () => {
-        const input = document.getElementById(`key-${btn.dataset.provider}`);
         const key = (input?.value ?? '').trim();
-        if (!key) { out.textContent = 'Digite uma chave primeiro.'; out.className = 'test-result err'; return; }
+        if (!key) { out.textContent = I18N.keyEmpty ?? ''; out.className = 'test-result err'; return; }
         btn.disabled = true;
-        out.textContent = 'Testando…'; out.className = 'test-result';
+        out.textContent = I18N.keyTesting ?? ''; out.className = 'test-result';
         try {
           const res = await fetch('/api/test-key', {
             method: 'POST',
@@ -140,13 +158,12 @@
             body: JSON.stringify({ provider: btn.dataset.provider, apiKey: key }),
           });
           const data = await res.json();
-          if (!data.message) throw new Error('empty');
-          out.textContent = data.ok
-            ? `${data.message} (${data.latencyMs ?? '?'} ms)`
-            : data.message;
+          out.textContent = data.ok && data.latencyMs != null
+            ? `${localizedTestMessage(data)} (${data.latencyMs} ms)`
+            : localizedTestMessage(data);
           out.className = 'test-result ' + (data.ok ? 'ok' : 'err');
         } catch {
-          out.textContent = 'Não foi possível falar com o servidor.';
+          out.textContent = I18N.keyNetwork ?? '';
           out.className = 'test-result err';
         } finally { btn.disabled = false; }
       });
@@ -174,7 +191,7 @@
     saveBtn.addEventListener('click', async () => {
       const cfg = collect();
       if (!cfg.languages.length) {
-        urlInput.value = 'Escolha pelo menos um idioma';
+        urlInput.value = I18N.saveEmpty ?? '';
         return;
       }
       saveBtn.disabled = true;
@@ -201,7 +218,7 @@
           qrBox.hidden = false;
         } else qrBox.hidden = true;
       } catch {
-        urlInput.value = 'Erro ao gerar o link — o servidor respondeu mal.';
+        urlInput.value = I18N.saveError ?? '';
       } finally { saveBtn.disabled = false; }
     });
   }
