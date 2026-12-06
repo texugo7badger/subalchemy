@@ -1,0 +1,38 @@
+{
+  "name": "subalchemy",
+  "version": "0.1.0",
+  "description": "Universal subtitle addon for Stremio — 5 providers, on-the-fly SRT conversion, TV-safe. Runs on your PC or a VPS.",
+  "type": "module",
+  "private": true,
+  "license": "MIT",
+  "packageManager": "bun@1.4.5",
+  "engines": {
+    "bun": ">=1.1.0"
+  },
+  "scripts": {
+    "dev": "bun --watch src/index.ts",
+    "start": "bun src/index.ts",
+    "typecheck": "tsc --noEmit",
+    "test": "bun test",
+    "build:bin": "bun run scripts/build-bin.ts",
+    "embed": "bun run scripts/embed-assets.ts",
+    "release": "bun run typecheck && bun test && bun run build:bin",
+    "verify": "bun run typecheck && bun test && bun run scripts/verify.ts"
+  },
+  "dependencies": {
+    "@fontsource-variable/space-grotesk": "^5.2.8",
+    "chardet": "^2.1.1",
+    "fflate": "^0.8.2",
+    "hono": "^4.9.0",
+    "iconv-lite": "^0.7.1",
+    "lzma": "^2.3.2",
+    "qrcode": "^1.5.4",
+    "subsrt-ts": "^2.1.2"
+  },
+  "devDependencies": {
+    "@types/bun": "^1.2.0",
+    "@types/qrcode": "^1.5.5",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.0"
+  }
+}

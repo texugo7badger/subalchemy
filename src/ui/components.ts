@@ -1,0 +1,75 @@
+/**
+ * Shared UI building blocks: document shell, inline SVG icons, brand mark and
+ * the hero cauldron scene. All SVGs are inline (CSP-safe, no CDN, no images).
+ */
+
+import { esc } from './tokens';
+
+export interface PageMeta {
+  title: string;
+  description: string;
+  /** Current path, used for aria-current + canonical hint. */
+  path: '/' | '/configure';
+}
+
+/** Document shell shared by both pages. */
+export function pageShell(meta: PageMeta, body: string): string {
+  return `<!doctype html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>${esc(meta.title)}</title>
+<meta name="description" content="${esc(meta.description)}">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="preload" href="/assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/app.css">
+${meta.path === '/' ? ogTags() : ''}
+</head>
+<body data-page="${esc(meta.path)}">
+${body}
+<script src="/assets/app.js" defer></script>
+</body>
+</html>`;
+}
+
+function ogTags(): string {
+  return `<meta property="og:title" content="SubAlchemy — Suas legendas, completas em qualquer tela.">
+<meta property="og:description" content="Addon de legendas para Stremio: 5 fontes, conversão para SRT em tempo real, seguro para Tizen e Android TV.">
+<meta property="og:image" content="/assets/og.svg">
+<meta property="og:image:type" content="image/svg+xml">
+<meta property="og:type" content="website">
+<meta property="og:locale" content="pt_BR">`;
+}
+
+/** Inline brand badge (identical geometry to logo.svg). */
+export function brandBadge(size = 40): string {
+  return `<svg class="badge" width="${size}" height="${size}" viewBox="0 0 120 120" role="img" aria-label="Símbolo do SubAlchemy">
+<circle cx="60" cy="60" r="55" fill="var(--surface)" stroke="url(#ringGold)" stroke-width="4"/>
+<defs><linearGradient id="ringGold" x1="0" y1="0" x2="1" y2="1">
+<stop offset="0" stop-color="#F0B429"/><stop offset="1" stop-color="#FFC94D"/>
+</linearGradient></defs>
+<path d="M38 70h44l-5 16a8 8 0 0 1-7.7 5.8H50.7A8 8 0 0 1 43 86z" fill="#232C4D" stroke="#F0B429" stroke-width="2.5"/>
+<ellipse cx="60" cy="70" rx="23" ry="6" fill="none" stroke="#F0B429" stroke-width="2.5"/>
+<path d="M52 62c-5-9 5-13 0-22m8 22c-4-7 4-11 0-18" stroke="#9AA3C7" stroke-width="3" stroke-linecap="round" fill="none"/>
+<rect x="47" y="34" width="26" height="7" rx="3.5" fill="#F0B429"/>
+</svg>`;
+}
+
+const ICONS: Record<string, string> = {
+  github: '<path d="M12 2a10 10 0 0 0-3.16 19.5c.5.08.68-.22.68-.48v-1.7c-2.78.6-3.37-1.34-3.37-1.34-.45-1.16-1.11-1.47-1.11-1.47-.9-.62.07-.6.07-.6 1 .07 1.53 1.03 1.53 1.03.9 1.52 2.34 1.08 2.91.83.09-.65.35-1.09.63-1.34-2.22-.25-4.56-1.11-4.56-4.94 0-1.1.39-2 1.03-2.7-.1-.26-.45-1.28.1-2.65 0 0 .84-.27 2.75 1.03a9.56 9.56 0 0 1 5 0c1.91-1.3 2.75-1.03 2.75-1.03.55 1.37.2 2.39.1 2.65.64.7 1.03 1.6 1.03 2.7 0 3.84-2.34 4.68-4.57 4.93.36.31.68.92.68 1.85V21c0 .27.18.57.69.48A10 10 0 0 0 12 2z"/>',
+  copy: '<path d="M9 9h10v12H9z"/><path d="M5 3h10v4H7v10H5z" fill="none" stroke="currentColor" stroke-width="2"/>',
+  check: '<path d="M4 12.5 9.5 18 20 6.5" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round"/>',
+  chevron: '<path d="m6 9 6 6 6-6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  search: '<circle cx="11" cy="11" r="7" fill="none" stroke="currentColor" stroke-width="2"/><path d="m16.5 16.5 4.5 4.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  key: '<circle cx="8" cy="15" r="4" fill="none" stroke="currentColor" stroke-width="2"/><path d="m11 12 9-9m-3 0 3 3" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  download: '<path d="M12 3v11m0 0 4-4m-4 4-4-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path d="M4 19h16" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>',
+  shield: '<path d="M12 3 5 6v6c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/>',
+  zap: '<path d="M13 2 4 14h6l-1 8 9-12h-6z"/>',
+};
+
+export function icon(name: keyof typeof ICONS, label?: string): string {
+  const aria = label ? ` role="img" aria-label="${esc(label)}"` : ' aria-hidden="true"';
+  return `<svg class="icon" width="20" height="20" viewBox="0 0 24 24" fill="currentColor"${aria}>${ICONS[name]}</svg>`;
+}

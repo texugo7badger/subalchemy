@@ -1,0 +1,30 @@
+node_modules/
+dist/
+bin/
+public/embedded/
+
+# Secrets — never commit
+.env
+.env.*
+!.env.example
+
+# OLYMPUS walk runtime (never commit, never delete)
+.olympus-*
+opencode.json
+opencode.demigods.json
+dispatch-plan.json
+.opencode/
+_delegations/
+
+# Local runtime state
+worklog/
+data/
+evidence/*.log
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+*.swp

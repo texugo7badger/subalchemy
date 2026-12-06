@@ -1,0 +1,56 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="630" viewBox="0 0 1200 630">
+  <defs>
+    <linearGradient id="og-ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F0B429"/>
+      <stop offset="1" stop-color="#FFC94D"/>
+    </linearGradient>
+    <radialGradient id="og-atmo" cx="75%" cy="0%" r="85%">
+      <stop offset="0" stop-color="rgba(76,29,149,0.55)"/>
+      <stop offset="1" stop-color="rgba(76,29,149,0)"/>
+    </radialGradient>
+    <radialGradient id="og-glow" cx="50%" cy="50%" r="60%">
+      <stop offset="0" stop-color="rgba(240,180,41,0.22)"/>
+      <stop offset="1" stop-color="rgba(240,180,41,0)"/>
+    </radialGradient>
+    <path id="og-microtype" d="M300 84 a216 216 0 1 1 -0.01 0" fill="none"/>
+  </defs>
+
+  <rect width="1200" height="630" fill="#05060F"/>
+  <rect width="1200" height="630" fill="url(#og-atmo)"/>
+  <circle cx="300" cy="315" r="290" fill="url(#og-glow)"/>
+
+  <!-- badge -->
+  <circle cx="300" cy="315" r="216" fill="#0B0E1E"/>
+  <circle cx="300" cy="315" r="196" fill="none" stroke="#232C4D" stroke-width="1.5"/>
+  <circle cx="300" cy="315" r="216" fill="none" stroke="url(#og-ring)" stroke-width="10"/>
+  <text font-family="Space Grotesk Variable, sans-serif" font-size="26" letter-spacing="10" fill="#9AA3C7" font-weight="500">
+    <textPath href="#og-microtype" startOffset="2%">VTT · ASS · SSA · ZIP · XZ · SRT · VTT · ASS · SRT</textPath>
+  </text>
+  <g fill="none" stroke="#9AA3C7" stroke-width="12" stroke-linecap="round">
+    <path d="M258 328c-24-38 24-52 0-88" opacity="0.7"/>
+    <path d="M342 328c-24-38 24-52 0-88" opacity="0.5"/>
+  </g>
+  <rect x="228" y="164" width="144" height="30" rx="15" fill="url(#og-ring)"/>
+  <rect x="252" y="210" width="96" height="12" rx="6" fill="#232C4D"/>
+  <ellipse cx="300" cy="328" rx="98" ry="26" fill="none" stroke="url(#og-ring)" stroke-width="9"/>
+  <path d="M202 328h196l-22 66a32 32 0 0 1-31 24h-90a32 32 0 0 1-31-24z" fill="#131A33" stroke="url(#og-ring)" stroke-width="9"/>
+  <path d="M220 382h160" stroke="#232C4D" stroke-width="5"/>
+
+  <!-- title -->
+  <text x="620" y="240" font-family="Space Grotesk Variable, sans-serif" font-size="74" font-weight="700" fill="#F2F0FF">Suas legendas,</text>
+  <text x="620" y="330" font-family="Space Grotesk Variable, sans-serif" font-size="74" font-weight="700" fill="#F0B429">completas em qualquer tela.</text>
+  <text x="620" y="404" font-family="Space Grotesk Variable, sans-serif" font-size="30" font-weight="500" fill="#9AA3C7">Addon para Stremio · 5 fontes · 23 idiomas · SRT em tempo real</text>
+
+  <!-- chips -->
+  <g font-family="Space Grotesk Variable, sans-serif" font-size="24" font-weight="600">
+    <rect x="620" y="470" width="130" height="52" rx="26" fill="#0B0E1E" stroke="#232C4D" stroke-width="2"/>
+    <text x="685" y="504" fill="#9AA3C7" text-anchor="middle">VTT</text>
+    <rect x="766" y="470" width="130" height="52" rx="26" fill="#0B0E1E" stroke="#232C4D" stroke-width="2"/>
+    <text x="831" y="504" fill="#9AA3C7" text-anchor="middle">ASS</text>
+    <rect x="912" y="470" width="130" height="52" rx="26" fill="#F0B429"/>
+    <text x="977" y="504" fill="#201400" text-anchor="middle" font-weight="700">SRT</text>
+  </g>
+
+  <!-- gold hairline -->
+  <rect x="0" y="0" width="1200" height="630" fill="none" stroke="rgba(240,180,41,0.35)" stroke-width="4"/>
+</svg>

@@ -1,0 +1,106 @@
+/**
+ * Runtime environment resolution.
+ *
+ * Priority: explicit overrides (CLI) > process.env > platform defaults.
+ * Everything is resolved once at boot; handlers read the frozen AppEnv.
+ */
+
+import { homedir, platform as osPlatform } from 'node:os';
+import { join } from 'node:path';
+import type { AppEnv, RuntimeMode } from '../types';
+import { DEFAULT_CONFIG_LANGUAGES } from './constants';
+
+type Platform = 'linux' | 'darwin' | 'win32' | 'other';
+
+export function detectPlatform(): Platform {
+  const p = osPlatform();
+  if (p === 'linux' || p === 'darwin' || p === 'win32') return p;
+  return 'other';
+}
+
+/** XDG_DATA_HOME/subalchemy · ~/Library/Application Support/SubAlchemy · %LOCALAPPDATA%/SubAlchemy */
+export function defaultDataDir(): string {
+  const p = detectPlatform();
+  if (p === 'darwin') return join(homedir(), 'Library', 'Application Support', 'SubAlchemy');
+  if (p === 'win32') {
+    const localAppData = process.env.LOCALAPPDATA ?? join(homedir(), 'AppData', 'Local');
+    return join(localAppData, 'SubAlchemy');
+  }
+  const xdg = process.env.XDG_DATA_HOME;
+  const base = xdg && xdg.trim().length > 0 ? xdg : join(homedir(), '.local', 'share');
+  return join(base, 'subalchemy');
+}
+
+function num(raw: string | undefined, fallback: number): number {
+  if (raw === undefined || raw.trim() === '') return fallback;
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) && parsed > 0 ? Math.trunc(parsed) : fallback;
+}
+
+function str(raw: string | undefined): string | undefined {
+  if (raw === undefined) return undefined;
+  const trimmed = raw.trim();
+  return trimmed.length > 0 ? trimmed : undefined;
+}
+
+function bool01(raw: string | undefined, fallback: 0 | 1): 0 | 1 {
+  if (raw === undefined) return fallback;
+  return raw === '0' || raw.toLowerCase() === 'false' ? 0 : 1;
+}
+
+function logLevel(raw: string | undefined): AppEnv['logLevel'] {
+  switch (raw) {
+    case 'debug':
+    case 'info':
+    case 'warn':
+    case 'error':
+    case 'silent':
+      return raw;
+    default:
+      return 'info';
+  }
+}
+
+export interface EnvOverrides {
+  mode?: RuntimeMode;
+  port?: number;
+  host?: string;
+  dataDir?: string;
+  lan?: boolean;
+  openBrowser?: boolean;
+  baseUrl?: string;
+}
+
+export function loadEnv(overrides: EnvOverrides = {}): AppEnv {
+  const env = process.env;
+  const mode: RuntimeMode =
+    overrides.mode ?? (env.SUBALCHEMY_MODE === 'server' ? 'server' : 'desktop');
+
+  const baseUrlRaw = overrides.baseUrl ?? str(env.BASE_URL);
+  const baseUrl = baseUrlRaw ? baseUrlRaw.replace(/\/+$/, '') : undefined;
+
+  return {
+    mode,
+    port: overrides.port ?? num(env.PORT, 7777),
+    host: overrides.host ?? str(env.HOST) ?? '0.0.0.0',
+    baseUrl,
+    dataDir: overrides.dataDir ?? str(env.DATA_DIR) ?? defaultDataDir(),
+    logLevel: logLevel(env.LOG_LEVEL),
+    providerDeadlineMs: num(env.PROVIDER_DEADLINE_MS, 10_000),
+    requestDeadlineMs: num(env.REQUEST_DEADLINE_MS, 15_000),
+    rateLimitPerMin: num(env.RATE_LIMIT_PER_MIN, 90),
+    maxSubBytes: num(env.MAX_SUB_BYTES, 26_214_400),
+    osAllowLegacy: bool01(env.OS_ALLOW_LEGACY, mode === 'desktop' ? 1 : 0),
+    encryptionKey: str(env.ENCRYPTION_KEY),
+    osApiKey: str(env.OS_API_KEY),
+    osProxyUrl: str(env.OS_PROXY_URL),
+    subdlApiKey: str(env.SUBDL_API_KEY),
+    subsourceApiKey: str(env.SUBSOURCE_API_KEY),
+    wyzieApiKey: str(env.WYZIE_API_KEY),
+    openBrowser: overrides.openBrowser ?? true,
+    lan: overrides.lan ?? true,
+  };
+}
+
+/** Stremio's default config languages, exposed for the manifest hop. */
+export const DEFAULT_LANGUAGE_INPUT = DEFAULT_CONFIG_LANGUAGES;

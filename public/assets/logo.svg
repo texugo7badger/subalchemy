@@ -1,0 +1,50 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="120" height="120" viewBox="0 0 120 120" role="img" aria-label="SubAlchemy">
+  <!-- Circular observatory badge: gold rim, cauldron, smoke forming a subtitle track -->
+  <defs>
+    <linearGradient id="sa-ring" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#F0B429"/>
+      <stop offset="1" stop-color="#FFC94D"/>
+    </linearGradient>
+    <radialGradient id="sa-glow" cx="50%" cy="58%" r="55%">
+      <stop offset="0" stop-color="rgba(240,180,41,0.20)"/>
+      <stop offset="1" stop-color="rgba(240,180,41,0)"/>
+    </radialGradient>
+  </defs>
+
+  <!-- violet atmosphere -->
+  <circle cx="60" cy="60" r="59" fill="#0B0E1E"/>
+  <circle cx="60" cy="62" r="46" fill="url(#sa-glow)"/>
+
+  <!-- engraved inner ring -->
+  <circle cx="60" cy="60" r="47" fill="none" stroke="#232C4D" stroke-width="1"/>
+
+  <!-- gold rim -->
+  <circle cx="60" cy="60" r="55" fill="none" stroke="url(#sa-ring)" stroke-width="4"/>
+
+  <!-- microtype around the ring -->
+  <path id="sa-microtype" d="M60 16 a44 44 0 1 1 -0.01 0" fill="none"/>
+  <text font-family="Space Grotesk Variable, sans-serif" font-size="7.5" letter-spacing="2.5" fill="#9AA3C7" font-weight="500">
+    <textPath href="#sa-microtype" startOffset="2%">VTT · ASS · SSA · ZIP · XZ · SRT · VTT · ASS · SSA · SRT</textPath>
+  </text>
+
+  <!-- rising smoke: last wisp becomes a subtitle track -->
+  <g fill="none" stroke-linecap="round">
+    <path d="M50 64c-6-10 6-14 0-24" stroke="#9AA3C7" stroke-width="3" opacity="0.75"/>
+    <path d="M70 64c-6-10 6-14 0-24" stroke="#9AA3C7" stroke-width="3" opacity="0.55"/>
+  </g>
+  <!-- subtitle track formed by smoke -->
+  <rect x="43" y="31" width="34" height="8" rx="4" fill="url(#sa-ring)"/>
+  <rect x="49" y="43" width="22" height="3" rx="1.5" fill="#232C4D"/>
+
+  <!-- cauldron -->
+  <ellipse cx="60" cy="70" rx="24" ry="6.5" fill="none" stroke="url(#sa-ring)" stroke-width="2.5"/>
+  <path d="M36 70h48l-5.5 17a8.5 8.5 0 0 1-8.2 6H49.7a8.5 8.5 0 0 1-8.2-6z" fill="#131A33" stroke="url(#sa-ring)" stroke-width="2.5"/>
+  <path d="M41 84h38" stroke="#232C4D" stroke-width="1.5"/>
+
+  <!-- sparks -->
+  <g fill="#FFC94D">
+    <circle cx="34" cy="52" r="1.6"/>
+    <circle cx="88" cy="46" r="1.2"/>
+    <circle cx="80" cy="92" r="1.4"/>
+  </g>
+</svg>
