@@ -1,110 +1,186 @@
-# SubAlchemy v0.1.0 — reconstrução do zero
+<p align="center">
+  <img src="public/assets/logo.svg" width="132" alt="SubAlchemy — cauldron and subtitle scroll" />
+</p>
 
-**Português** · [English](README.en.md)
+<h1 align="center">SubAlchemy</h1>
 
-> "Reconstrução de um projeto meu já feito — mais otimizado, mantendo a qualidade das legendas — expandindo para VPS e addon no Stremio, com um programa instalável e simples que roda sem segundo plano no PC (Windows, Linux ou Apple). O PC vira o servidor para levar legendas completas para a TV e para o Stremio. Reformar o visual mantendo a mesma estética, inclusive logos. Deixar pronto o arquivo de atualização para a VPS e a submissão no stremio-addons.net."
+<p align="center"><strong>Universal subtitles for Stremio — on your PC, on your TV, on your VPS.</strong></p>
 
-## O que é
+<p align="center">
+  <a href="https://github.com/texugo7badger/subalchemy/releases/latest"><img alt="Release" src="https://img.shields.io/github/v/release/texugo7badger/subalchemy?color=F0B429&label=release" /></a>
+  <a href="LICENSE"><img alt="License: MIT" src="https://img.shields.io/badge/license-MIT-F0B429.svg" /></a>
+  <a href="https://bun.sh"><img alt="Runtime: Bun 1.x" src="https://img.shields.io/badge/runtime-Bun%201.x-000?logo=bun" /></a>
+  <a href="https://www.stremio.com"><img alt="Stremio addon" src="https://img.shields.io/badge/Stremio-addon-7B5BF2" /></a>
+</p>
 
-O SubAlchemy é um **addon de legendas do Stremio** que agrega 5 fontes (OpenSubtitles, AnimeTosho, SubDL, SubSource, Wyzie), converte VTT/ASS/SSA/ZIP/XZ/GZ em **SRT limpo** em tempo real e entrega com os headers que TVs Tizen/Android exigem. Nesta versão ele também é um **servidor local de um arquivo só**: o usuário abre o executável no PC, o app sobe em `localhost` + rede local, mostra QR/URL de instalação, e a TV/Stremio consome dali. O mesmo binário roda na VPS (Docker) e o pacote de release já sai pronto para o stremio-addons.net.
+<p align="center"><strong>English</strong> · <a href="README.pt-BR.md">Português (Brasil)</a></p>
 
-## Stack e justificativa (uma linha por escolha)
+---
 
-- **Bun 1.x + TypeScript strict** — runtime único que executa TS, tem servidor HTTP, testes e `bun build --compile` para binário único em Windows/Linux/macOS.
-- **Hono + `Bun.serve`** — roteamento leve e tipado, middleware de segurança e CORS sem o peso do Express.
-- **Dependências 100% JS puro** (`fflate`, `chardet`, `iconv-lite`, `subsrt-ts`, `lzma`, `qrcode`) — elimina `lzma-native`/build C++ e garante o binário cruzado.
-- **`bun build --compile` (cross-target)** — um executável por SO/arquitetura, sem instalador pesado, sem serviço, sem tray.
-- **Assets embutidos via codegen** (`scripts/embed-assets.ts`) — o binário serve UI/logo/fonte sem depender de pasta externa.
-- **Docker multi-stage (`oven/bun`) + Caddy** — VPS reproduzível, TLS automático, healthcheck e volume de dados.
-- **Space Grotesk self-hosted (woff2)** — tipografia distintiva e offline-first, sem CDN de fonte.
-- **`bun:test` + fixtures reais** — regressão de conversão, matching e protocolo sem infraestrutura extra.
+SubAlchemy is a **Stremio subtitle addon** that runs as a **single foreground executable** on Windows, Linux, or macOS. It fetches subtitles from five sources, converts **VTT, ASS, SSA, ZIP, XZ and GZ into clean SRT on the fly**, and serves the exact headers that Tizen and Android TV players expect. Your PC becomes the subtitle server for the TV and Stremio — no account, no cloud dependency — and the same binary deploys to a VPS.
 
-## Arquitetura (alvo)
+> **The problem it solves.** Samsung Tizen 9 and several TV players do not load WebVTT or ASS subtitles inside Stremio, and most community uploads for movies and anime are exactly those formats. Cloud-hosted addons also collect `403` responses from OpenSubtitles datacenter IPs. SubAlchemy converts every format to SRT and lets the server live at home, where the connection is clean — or on a VPS with an official key.
 
-```
-src/
-  index.ts            CLI + modo desktop/servidor + lock + port fallback
-  app.ts              montagem de rotas
-  server.ts           Hono + Bun.serve + headers + estáticos
-  config/             env, constantes, codec do config (AES-GCM + base64url)
-  stremio/            manifest (id/signature preservados)
-  routes/             manifest, subtitles, proxy /srt, api, configure, landing
-  providers/          base, opensubtitles, animetosho, subdl, subsource, wyzie, manager
-  meta/               cinemeta, kitsu
-  converters/         detect, encoding, vtt, ass, zip, ads, validate, retime
-  matching/           episode, score, select (1 melhor por idioma, até 3)
-  cache/ store/       LRU, inflight, subtitle store, user config
-  security/           ssrf, rate limit, headers, redact
-  ui/                 landing + configure (pt-BR) + tokens
-public/assets/        logo.svg, favicon.svg, app.css, app.js, fonte
-desktop/              install.sh, install.ps1, uninstall.sh
-scripts/              embed-assets, build-desktop, release, extract-page-styles
-deploy/               Dockerfile, compose, Caddyfile, systemd, update-vps.sh
-release/              stremio-submission.json, update-manifest.json, checklist
-tests/                conversores, matching, rotas, fixtures
-```
+## Screenshots
 
-## Como rodar (desenvolvimento)
+| Landing (English) | Configure (English) |
+| --- | --- |
+| [![Landing page](docs/screenshots/landing-en-hero.png)](docs/screenshots/landing-en.png) | [![Configure page](docs/screenshots/configure-en-hero.png)](docs/screenshots/configure-en.png) |
+
+Portuguese versions: [landing](docs/screenshots/landing-pt-BR.png) · [configure](docs/screenshots/configure-pt-BR.png). Both locales ship in the same binary: `/` and `/configure` in **pt-BR**, `/en` and `/en/configure` in **English**, with a language switcher and a `sa_lang` cookie.
+
+## Features
+
+- **Five sources, one result list:** OpenSubtitles, AnimeTosho, SubDL, SubSource and Wyzie searched in parallel with per-provider deadlines, deduplication and a circuit breaker.
+- **Format alchemy:** SRT, VTT, ASS, SSA, ZIP, XZ and GZ — detected by magic bytes, not filename — plus Shift-JIS/Big5/GBK/Windows-1252 encoding recovery and subtitle-ad removal that preserves dialogue.
+- **Quality-first matching:** strict `SxxExx` parsing, wrong-episode hard reject, first-cue offset ≤ 180s, duration ratio 0.45–1.30, episode score that dominates, SDH penalty and FPS-retiming when the runtime reveals a 23.976/25 mismatch.
+- **Complete choices:** returns the best subtitle **per requested language (up to 3)** instead of a single result; English is a fallback only when no requested language exists.
+- **TV-safe delivery:** `/srt/:id.srt` with CORS, `application/x-subrip; charset=utf-8`, `nosniff`, `Content-Disposition`, immutable cache, ETag/304, gzip and **Range 206**.
+- **Runs on your PC, not in the background:** one executable, no tray, no service, no daemon. Ctrl+C stops it. `--local-only` keeps it on loopback; the default binds the LAN so the TV works out of the box.
+- **Bilingual UI:** pt-BR and English, with QR/copy install link, language priority chips, key test buttons, encrypted config and cookie-based restore.
+- **VPS-ready:** multi-stage Docker, Caddy TLS, systemd unit, healthcheck, non-root runtime, persistent `/data`.
+- **Security:** SSRF guard (private/loopback/metadata blocked), rate limiting, strict CSP on the UI, secrets redacted from logs and encrypted at rest.
+
+## Quick start
+
+### 1. Download
+
+| Platform | Asset |
+| --- | --- |
+| Windows x64 | [`subalchemy-windows-x64.exe`](https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-windows-x64.exe) |
+| Linux x64 | [`subalchemy-linux-x64`](https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-linux-x64) |
+| Linux arm64 | [`subalchemy-linux-arm64`](https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-linux-arm64) |
+| macOS Intel | [`subalchemy-darwin-x64`](https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-darwin-x64) |
+| macOS Apple Silicon | [`subalchemy-darwin-arm64`](https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-darwin-arm64) |
+
+Checksums: [`release/checksums.txt`](release/checksums.txt). Windows may show SmartScreen for an unsigned binary; macOS may need `xattr -d com.apple.quarantine ./subalchemy-darwin-arm64`.
+
+### 2. Run
 
 ```bash
-bun install
-bun run start -- --no-open --port 7777   # http://127.0.0.1:7777/configure
-bun test
-bun run typecheck
+chmod +x ./subalchemy-linux-x64        # Linux / macOS
+./subalchemy-linux-x64                 # opens http://127.0.0.1:7777/configure
 ```
 
-## Como gerar instaladores
+The server binds `0.0.0.0`, prints the local and LAN URLs, and falls back to the next free port (7777–7787). Useful flags:
 
 ```bash
-bun run build:desktop      # dist/subalchemy-{linux,darwin,windows}-{x64,arm64}
+./subalchemy --local-only --no-open          # loopback only, do not open a browser
+./subalchemy --port 8080 --lan              # explicit port, keep LAN access
+./subalchemy --server --host 0.0.0.0        # VPS / headless mode
+./subalchemy --version
 ```
 
-Instalação sem admin: `desktop/install.sh` (Linux/macOS) e `desktop/install.ps1` (Windows) baixam o binário do GitHub Releases para a pasta do usuário e criam atalho. O app roda em primeiro plano; fechar a janela encerra o servidor (sem segundo plano, sem serviço).
+Data lives under `~/.local/share/subalchemy` (Linux), `~/Library/Application Support/SubAlchemy` (macOS) or `%LOCALAPPDATA%\SubAlchemy` (Windows).
 
-## VPS + Stremio (15/12)
+### 3. Install in Stremio
+
+1. Keep SubAlchemy running on the PC.
+2. Open `/configure` (pt-BR) or `/en/configure` (English), pick up to three languages in priority order, optionally paste provider keys, then use **Install in Stremio** or copy the manifest URL / scan the QR.
+3. On the TV, Stremio → **Addons** → **Install from URL** → paste `http://<PC-LAN-IP>:7777/<config>/manifest.json`.
+4. Allow TCP `7777` through the PC firewall and keep the TV and the PC on the same network. The PC must stay on while you watch.
+
+The addon id is `org.subalchemy.addon`; existing installs keep working, and the `stremioAddonsConfig` signature is preserved for the catalog.
+
+## Languages
+
+23 variants out of the box, including **pt-BR**, **pt-PT**, generic **pt**, English, Spanish, French, German, Italian, Japanese, Chinese (Simplified/Traditional), Russian, Arabic, Hindi, Korean, Serbian, Croatian, Bosnian, Slovenian, Bulgarian, Greek, Turkish, Polish, Dutch, Hebrew and Vietnamese. Pick up to three priorities; SubAlchemy never auto-promotes pt-PT to satisfy a pt-BR request.
+
+## Providers
+
+| Provider | Auth | Notes |
+| --- | --- | --- |
+| **OpenSubtitles** | Official API key recommended (VPS) | Keyless legacy REST fallback on desktop; optional `OS_PROXY_URL`. No mandatory WARP. |
+| **AnimeTosho** | None | HTML scraping, anime-focused, `.xz`-compressed ASS handled. |
+| **SubDL** | API key | `subdl.com/panel/api`. |
+| **SubSource** | API key | `X-API-Key` header. |
+| **Wyzie** | API key | `store.wyzie.io/redeem`. |
+
+Every key is optional at install time; the configure page has a **Test** button per provider. Keys are encrypted at rest and never logged. Details and troubleshooting: [`docs/PROVIDERS.md`](docs/PROVIDERS.md).
+
+## VPS deployment
 
 ```bash
 cp .env.production.example .env.production
+# set BASE_URL=https://subalchemy.7badger.com, ENCRYPTION_KEY, OS_API_KEY, provider keys
 docker compose up -d --build
-curl -fsS https://SEU_DOMINIO/healthz
-# manifest público: https://SEU_DOMINIO/manifest.json
+curl -fsS https://subalchemy.7badger.com/healthz
 ```
 
-`docs/UPDATE.md` + `release/` + `deploy/update-vps.sh` formam o "arquivo de att": bump de versão, binários, checksums, `update-manifest.json`, `stremio-submission.json` e o passo a passo de submissão no stremio-addons.net. O `id` do addon continua `org.subalchemy.addon` e a assinatura `stremioAddonsConfig` é preservada exatamente, para atualizar instalações existentes.
+Caddy handles TLS; the container runs non-root with a `/data` volume and a `healthcheck`. WARP is **not** required — use the official OpenSubtitles key for datacenter IPs, and `OS_PROXY_URL` only if you need a proxy. Full runbook: [`docs/DEPLOY.md`](docs/DEPLOY.md) · [`docs/UPDATE.md`](docs/UPDATE.md).
 
-## Decisões
+## Build from source
 
-Formato append-only: cada rodada acrescenta linhas abaixo; nada acima é reescrito.
+Requires [Bun](https://bun.sh) 1.x:
 
-**Rodada 1 — 2026-12-06 (plano de reconstrução)**
+```bash
+bun install
+bun run typecheck
+bun test                     # 210 tests
+bun run start                # dev server
+bun run build:desktop        # 5 single-file binaries -> dist/
+bun run release -- --dry-run --skip-build
+```
 
-- **Reescrita, não fork:** o código antigo (`/home/texugo/Projects/subalchemy`) é referência de comportamento e qualidade; a nova base é TypeScript/Bun, sem copiar a estrutura CommonJS.
-- **Stack Bun + Hono + binário único:** requisito "instalável e simples, Windows/Linux/Apple, sem segundo plano" elimina Docker no PC e favorece `bun build --compile`; a VPS usa o mesmo código em Docker.
-- **Zero addons nativos:** `lzma-native` (único bloqueio de binário cruzado) é substituído por `lzma` puro; ZIP por `fflate`; gzip por `node:zlib`/`Bun.gunzipSync`.
-- **WARP deixa de ser obrigatório:** OpenSubtitles usa a API oficial v1 com `Api-Key` (primária) e a API legada keyless como fallback apenas no desktop; `OS_PROXY_URL` cobre quem quiser proxy. Isso remove TUN/caps do Docker da VPS e o principal modo de falha em datacenter.
-- **Qualidade preservada e ampliada:** matching estrito portado (episódio domina, rejeição dura de episódio errado, offset ≤180s, razão de duração 0,45–1,30, penalidade SDH), com bônus de retiming de FPS e remoção de anúncios sem apagar diálogo.
-- **Legendas "completas":** em vez de devolver só 1 legenda, devolve a melhor por idioma solicitado (até 3), na ordem de prioridade do usuário; inglês só como fallback quando nenhum idioma pedido tem resultado.
-- **Identidade visual preservada:** mesma alma (observatório azul-noite/violeta, medalhão circular com aro dourado, caldeirão + chapéu + fumaça, VTT/ASS/SSA → SRT), refeita em SVG escalável. Acento único **ouro alquímico `#F0B429`**; violeta só como atmosfera de fundo. Fonte **Space Grotesk** self-hosted.
-- **PC como servidor por padrão:** modo desktop escuta `0.0.0.0` para a TV funcionar de primeira, exibe URL de LAN + QR; `--local-only` restringe a `127.0.0.1`. Sem tray, sem serviço, sem daemon.
-- **Config no path:** `/<config>/manifest.json` com `v1.<iv>.<ciphertext>` (AES-256-GCM) quando `ENCRYPTION_KEY` existe; decodifica base64/base64url/JSON legado. Cookie `sa_uid` restaura o formulário.
-- **Proxy Tizen-safe:** `/srt/:id.srt` com CORS, `application/x-subrip; charset=utf-8`, `nosniff`, `Content-Disposition`, cache imutável, ETag/304, gzip e **Range 206** (Tizen às vezes pede Range).
-- **Segurança:** guarda SSRF (bloqueia IP privado/loopback/metadata + limite de bytes/redirects), rate limit por IP, CSP estrita na UI, chaves nunca logadas e persistidas com `0600`.
-- **"Arquivo de att":** `release/` + `scripts/release.ts` + `deploy/update-vps.sh` + `docs/UPDATE.md` produzem o pacote versionado e a submissão pronta; `id` e assinatura do addon preservados.
-- **Premissas (modo autônomo):** domínio padrão `https://subalchemy.7badger.com`; portas `7777` (desktop) e `10000` (VPS); pt-BR como idioma da interface; metadados do addon em inglês (padrão Stremio); sem autenticação de usuário na LAN nesta versão (documentado).
+`bun run build:desktop` embeds the UI assets and cross-compiles Linux x64/arm64, macOS x64/arm64 and Windows x64. `bun run release` writes `release/update-manifest.json`, checksums and the desktop archives.
 
-## Critérios de aceite
+## Architecture
 
-1. `bun install && bun run typecheck && bun test` verdes.
-2. `bun run start -- --no-open --port 4317` responde `/healthz`, `/manifest.json` e `/configure` (200).
-3. Binário Linux gerado e executável; scripts de build cruzado para os 5 alvos presentes.
-4. Conversão correta de VTT, ASS, SSA, ZIP, GZ, XZ e SRT latin1; anúncios removidos; SRT final normalizado.
-5. Matching rejeita episódio errado e lote; devolve até 3 idiomas.
-6. `design-review.json` com overall ≥ 8 e nenhuma dimensão < 8.
-7. `release/stremio-submission.json`, `release/update-manifest.json`, `docs/UPDATE.md` e `deploy/update-vps.sh` presentes e coerentes.
+```
+src/
+  index.ts        CLI, desktop/server mode, single-instance lock, port fallback
+  server.ts       Hono + Bun.serve, security headers, static assets
+  providers/      OpenSubtitles, AnimeTosho, SubDL, SubSource, Wyzie, manager
+  converters/     detect, encoding, VTT, ASS, ZIP, ads, validate, retime
+  matching/       strict episode parser, sync score, per-language selection
+  routes/         manifest, subtitles, /srt proxy, API, configure, landing
+  stremio/        manifest with preserved addon id and signature
+  ui/             bilingual pt-BR/en landing + configure, tokens, i18n
+  runtime/        desktop LAN, browser opener, single instance
+public/assets/    logo.svg, favicon, CSS, JS, Space Grotesk woff2
+deploy/           Dockerfile, compose, Caddyfile, systemd, update-vps.sh
+release/          submission.json, update-manifest.json, checksums, notes
+tests/            converters, matching, routes, security, i18n, fixtures
+```
 
-## Não-objetivos desta versão
+Request flow: Stremio → manifest → subtitles → providers (parallel) → convert/validate → strict rank → store → `/srt/:id.srt` with immutable headers. More: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md).
 
-- Conta de usuário/sincronização entre PCs (cada instalação é local).
-- Transcrição/geração de legenda por IA (o foco é agregar/converter as fontes existentes).
-- App mobile nativo; a UI é web local e responsiva.
-- Substituir o player do Stremio; o addon só entrega legendas.
+## Quality gates
+
+- `bun run typecheck` clean; **210 tests / 0 failures** across 10 files.
+- Strict subtitle matching regression fixtures (wrong episode, batch, `1080p` false positive, fansub dash).
+- Design review **9/10** (floor 8), bilingual pages included.
+- `bun audit`: 0 high/critical findings.
+- Release checksums verified against all five binaries.
+
+## Versioning
+
+`VERSION` and `package.json` are `0.1.0`; releases are tagged `v0.1.0` and published with binaries, `checksums.txt`, `update-manifest.json`, `stremio-submission.json` and the bilingual release notes. See [`CHANGELOG.md`](CHANGELOG.md) and [`release/`](release/).
+
+## Documentation
+
+- [`docs/INSTALL.md`](docs/INSTALL.md) — Windows, macOS, Linux, LAN/TV and firewall notes.
+- [`docs/DEPLOY.md`](docs/DEPLOY.md) — VPS, Docker, Caddy, systemd, backups.
+- [`docs/UPDATE.md`](docs/UPDATE.md) — release and Stremio submission runbook.
+- [`docs/PROVIDERS.md`](docs/PROVIDERS.md) — provider auth, limits, fallback.
+- [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — module map and failure modes.
+- [`docs/FAQ.md`](docs/FAQ.md) · [`docs/FAQ.en.md`](docs/FAQ.en.md) — pt-BR and English FAQ.
+
+## Support
+
+SubAlchemy is free and MIT-licensed. If it saved a movie night, you can keep the cauldron bubbling:
+
+<p>
+  <a href="https://ko-fi.com/texugo7badger"><img alt="Ko-fi" src="https://img.shields.io/badge/Ko--fi-buy%20me%20a%20coffee-FF5E5B?logo=ko-fi&logoColor=white" /></a>
+  <a href="https://livepix.gg/texugo7badger"><img alt="LivePix (PIX)" src="https://img.shields.io/badge/LivePix-PIX-00C2A8" /></a>
+</p>
+
+- **Ko-fi:** https://ko-fi.com/texugo7badger
+- **LivePix (PIX, Brazil):** https://livepix.gg/texugo7badger
+- **GitHub:** https://github.com/texugo7badger
+
+Donations are optional and never gate a feature. Issues and pull requests are welcome.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE). Made with 🧪 by [@texugo7badger](https://github.com/texugo7badger).
