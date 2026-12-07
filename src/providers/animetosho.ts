@@ -35,6 +35,14 @@ const MIN_RESULTS_FOR_NEXT_PAGE = 10;
 const log = createLogger('info', { provider: 'animetosho' });
 
 /**
+ * Public reason surfaced through provider health when the source is left off:
+ * as of the current site the attachment links are gone from both the search
+ * page and the view pages, so every scrape is a guaranteed 5s miss.
+ */
+export const ANIMETOSHO_DEGRADED_REASON = 'site no longer exposes subtitle attachments';
+
+
+/**
  * Download rows: `<a ... href="/download/<id>/subs/file/<fileId>" ...>label</a>`.
  * `<a\b[^>]*\shref` tolerates any attribute order while requiring href to be
  * a real attribute of the anchor (not `data-href`); both quote styles work.
@@ -56,10 +64,16 @@ const TAG_RE = /<[^>]+>/g;
 
 export class AnimeToshoProvider implements Provider {
   readonly name = 'animetosho';
-  readonly enabled = true;
+  /**
+   * Off by default: the site stopped exposing subtitle attachments, so the
+   * scrape can only burn the 5s budget and return zero. Opt in for
+   * experiments with `ANIMETOSHO_ENABLE=1`; the class itself is kept intact.
+   */
+  readonly enabled: boolean;
 
   constructor() {
-    // Stateless scraper: no credentials, no per-instance configuration.
+    // Stateless scraper: no credentials, only the env opt-in.
+    this.enabled = process.env.ANIMETOSHO_ENABLE === '1';
   }
 
   health(): ProviderHealth {
@@ -67,12 +81,14 @@ export class AnimeToshoProvider implements Provider {
       id: this.name,
       name: this.name,
       ok: this.enabled,
+      lastError: this.enabled ? undefined : ANIMETOSHO_DEGRADED_REASON,
       checkedAt: new Date().toISOString(),
     };
   }
 
   async search(query: SearchQuery, opts: SearchOptions = {}): Promise<ProviderSearchResult> {
     try {
+      if (!this.enabled) return { subtitles: [] };
       if (!query.title) return { subtitles: [] };
 
       // Fansub convention: "Title 11" returns only episode-11 rows, while a

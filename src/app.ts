@@ -12,9 +12,10 @@ import { MIME_TYPES } from './config/constants';
 import { GENERATED_ASSETS } from './generated/assets';
 import { createApiServices, registerApiRoutes, type ApiServices } from './routes/api';
 import { registerStremioRoutes } from './routes/index';
-import { registerSystemRoutes } from './routes/system';
+import { registerSystemRoutes, type SelfTestResolver } from './routes/system';
 import { registerUiRoutes } from './ui/api';
 import type { Logger } from './logging/logger';
+import type { RequestLog } from './runtime/requestLog';
 import type { AppEnv, AppMeta } from './types';
 
 export type AppHono = Hono<{ Variables: { requestId: string } }>;
@@ -23,6 +24,10 @@ export interface RouteDeps {
   env: AppEnv;
   meta: AppMeta;
   logger: Logger;
+  /** Diagnostics ring buffer; one per app instance unless injected. */
+  requestLog?: RequestLog;
+  /** Test seam: override the real provider resolver in /api/system/selftest. */
+  selfTestResolver?: SelfTestResolver;
 }
 
 /** public/ lives beside src/ in dev; absent in a compiled binary (embedded map wins). */
@@ -90,14 +95,15 @@ export function registerRoutes(
   services: ApiServices = createApiServices(deps.env),
 ): void {
   // Stremio protocol: manifest, subtitles resource and Tizen-safe SRT proxy.
-  registerStremioRoutes(app, deps);
+  const stremio = registerStremioRoutes(app, deps);
 
   // Config/API surface: health, version, providers, test-key, config store.
   registerApiRoutes(app, deps, services);
 
-  // System identity: process name, port, RSS, autostart state. Local-only
-  // read; the existing static-bucket rate limiter still applies.
-  registerSystemRoutes(app, deps);
+  // System identity: process name, port, RSS, autostart state, request log and
+  // the subtitle self-test. Shares the Stremio store so ?store=1 is reachable
+  // through the real /srt/:id proxy.
+  registerSystemRoutes(app, deps, services, stremio);
 
   // UI: bilingual landing + /configure (pt-BR default, /en English) and the
   // install-link endpoint. Locale policy lives in ui/api.ts (sa_lang cookie).

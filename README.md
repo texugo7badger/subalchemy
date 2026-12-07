@@ -117,6 +117,39 @@ If Stremio shows **"Failed to get addon manifest from https://localhost:7777/…
 
 The HTTPS/VPS flow is unchanged: with `BASE_URL=https://…` the configure page shows the public HTTPS manifest and the `stremio://` deep link works as designed.
 
+## TV shows no subtitles? — troubleshooting
+
+Separate the two failures first: **the TV never reached the server** and
+**the providers returned 0** are different problems.
+
+1. **Install with the LAN URL, never `localhost`.** On the TV use
+   `http://<PC-LAN-IP>:7777/<config>/manifest.json` — the **TV connection**
+   card on `/configure` shows that address and offers a QR. `localhost` on
+   the TV means the TV itself, not your PC.
+2. **Same Wi-Fi, port open.** PC and TV on the same network, firewall
+   allowing **TCP 7777**.
+3. **Use the "TV connection" card and "Test subtitle".** The card shows the
+   *last request the TV made* to the server; **Test subtitle** runs a real
+   provider query (`Movie · The Matrix`, `Anime · Naruto Shippuden`) without
+   opening Stremio. If the test passes on the PC but the card still says
+   *no TV request yet*, the TV is not reaching the server — a network/install
+   issue, not a subtitle issue. The server log records every `/subtitles/...`
+   request (`subtitles_resolved` with counts) — never keys.
+4. **Keyless mode: movies and series need no API key.** With no key, the
+   OpenSubtitles legacy path is **ON by default on desktop** — the advanced
+   *allowLegacy* toggle only needs flipping if you want API-only mode. API
+   keys **improve coverage**; they are not required.
+5. **Kitsu anime is supported by episode id:** `kitsu:<id>`,
+   `kitsu:<id>:<ep>`, `kitsu:<id>:<season>:<ep>` — searched by title through
+   OpenSubtitles legacy. **AnimeTosho is degraded and disabled by default**
+   (the public source stopped serving subtitle attachments);
+   `ANIMETOSHO_ENABLE=1` re-enables it, with no guarantee of results.
+6. **Coverage is honest: some titles have no subtitle at all.** If the TV
+   connection card proves the TV arrived and *Test subtitle* reports *no
+   source returned a subtitle*, that title has no subtitle in the current
+   sources — try another language or add API keys to widen the search. The
+   addon does not promise universal coverage.
+
 ## Languages
 
 23 variants out of the box, including **pt-BR**, **pt-PT**, generic **pt**, English, Spanish, French, German, Italian, Japanese, Chinese (Simplified/Traditional), Russian, Arabic, Hindi, Korean, Serbian, Croatian, Bosnian, Slovenian, Bulgarian, Greek, Turkish, Polish, Dutch, Hebrew and Vietnamese. Pick up to three priorities; SubAlchemy never auto-promotes pt-PT to satisfy a pt-BR request.
@@ -151,7 +184,7 @@ Requires [Bun](https://bun.sh) 1.x:
 ```bash
 bun install
 bun run typecheck
-bun test                     # 210 tests
+bun test                     # 289 tests
 bun run start                # dev server
 bun run build:desktop        # 5 single-file binaries -> dist/
 bun run release -- --dry-run --skip-build
@@ -182,7 +215,7 @@ Request flow: Stremio → manifest → subtitles → providers (parallel) → co
 
 ## Quality gates
 
-- `bun run typecheck` clean; **210 tests / 0 failures** across 10 files.
+- `bun run typecheck` clean; **289 tests / 0 failures** across 16 files.
 - Strict subtitle matching regression fixtures (wrong episode, batch, `1080p` false positive, fansub dash).
 - Design review **9/10** (floor 8), bilingual pages included.
 - `bun audit`: 0 high/critical findings.
@@ -190,7 +223,7 @@ Request flow: Stremio → manifest → subtitles → providers (parallel) → co
 
 ## Versioning
 
-`VERSION` and `package.json` are `0.1.0`; releases are tagged `v0.1.0` and published with binaries, `checksums.txt`, `update-manifest.json`, `stremio-submission.json` and the bilingual release notes. See [`CHANGELOG.md`](CHANGELOG.md) and [`release/`](release/).
+`VERSION` and `package.json` track the release version (currently `0.1.3`); releases are tagged `v0.1.3` and published with binaries, `checksums.txt`, `update-manifest.json`, `stremio-submission.json` and the bilingual release notes. See [`CHANGELOG.md`](CHANGELOG.md) and [`release/`](release/).
 
 ## Documentation
 

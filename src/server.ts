@@ -1,38 +1,86 @@
 /**
  * Hono application factory.
  *
- * Wires cross-cutting middleware (request id, security headers, body limit),
- * mounts the route hub and owns the JSON 404 / error envelope. Handlers never
- * see stack traces: the error boundary logs them and returns a stable shape.
+ * Wires cross-cutting middleware (request id, security headers, body limit,
+ * request-log ring buffer), mounts the route hub and owns the JSON 404 / error
+ * envelope. Handlers never see stack traces: the error boundary logs them and
+ * returns a stable shape.
+ *
+ * The request log records AFTER the response is produced, so a /api/system
+ * snapshot taken inside a handler never includes itself. It never throws and
+ * never stores bodies or keys — see src/runtime/requestLog.ts.
  */
 
 import { Hono } from 'hono';
+import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { registerRoutes, type AppHono } from './app';
+import { registerRoutes, type AppHono, type RouteDeps } from './app';
 import { createLogger, requestLogger, type Logger } from './logging/logger';
 import { createApiServices } from './routes/api';
+import type { SelfTestResolver } from './routes/system';
 import { applySecurityHeaders, isHttpsRequest, UI_CSP } from './security/headers';
 import { TokenBucketLimiter, classifyRateLimit, clientIp } from './security/rateLimit';
 import { newRequestId } from './util/ids';
 import { compressResponse } from './util/compress';
+import { createRequestLog, resolveClientIp, type RequestLog } from './runtime/requestLog';
 import type { AppEnv, AppMeta } from './types';
 
 const BODY_LIMIT_BYTES = 16 * 1024;
+
+export interface AppOptions {
+  /** Inject a ring buffer (tests/workers); defaults to a fresh one per app. */
+  requestLog?: RequestLog;
+  /** Test seam for /api/system/selftest; defaults to the real resolver. */
+  selfTestResolver?: SelfTestResolver;
+}
 
 export interface AppHandle {
   app: AppHono;
   logger: Logger;
   /** Owned so graceful shutdown can flush pending debounced config writes. */
   services: ReturnType<typeof createApiServices>;
+  /** The diagnostics ring buffer this app records into. */
+  requestLog: RequestLog;
+}
+
+/**
+ * Client address for diagnostics: trusted proxy headers first, then the Bun
+ * socket address, else "unknown". No reverse DNS, no lookup cost.
+ */
+function clientAddress(c: Context): string {
+  let socketAddress: string | undefined;
+  try {
+    const env = c.env as
+      | { requestIP?: (request: Request) => { address?: string } | null }
+      | undefined;
+    const info = env?.requestIP?.(c.req.raw);
+    socketAddress = info?.address;
+  } catch {
+    socketAddress = undefined;
+  }
+  return resolveClientIp(
+    c.req.header('x-forwarded-for'),
+    c.req.header('x-real-ip'),
+    socketAddress,
+  );
 }
 
 export function createApp(
   env: AppEnv,
   meta: AppMeta = { startedAt: Date.now(), runtime: 'bun' },
   logger: Logger = createLogger(env.logLevel),
+  options: AppOptions = {},
 ): AppHandle {
   const app: AppHono = new Hono();
   const limiter = new TokenBucketLimiter();
+  const requestLog = options.requestLog ?? createRequestLog();
+  const deps: RouteDeps = {
+    env,
+    meta,
+    logger,
+    requestLog,
+    ...(options.selfTestResolver ? { selfTestResolver: options.selfTestResolver } : {}),
+  };
 
   // Outermost by design: compression runs on the way out, after every other
   // middleware (request id, security headers, CSP, CORS) has stamped the
@@ -54,31 +102,45 @@ export function createApp(
     const https = isHttpsRequest(c.req.url, c.req.header('x-forwarded-proto'));
     applySecurityHeaders(c, { https });
 
-    const pathname = (() => {
+    const target = (() => {
       try {
-        return new URL(c.req.url).pathname;
+        return new URL(c.req.url);
       } catch {
-        return '/';
+        return null;
       }
     })();
+    const pathname = target?.pathname ?? '/';
+    const logPath = `${pathname}${target?.search ?? ''}`;
+    const started = performance.now();
+    const record = (status: number): void =>
+      requestLog.record({
+        ip: clientAddress(c),
+        userAgent: c.req.header('user-agent'),
+        method: c.req.method,
+        path: logPath,
+        status,
+        durationMs: performance.now() - started,
+      });
+
     const decision = limiter.consume(
       classifyRateLimit(pathname),
       clientIp(c.req.header('x-forwarded-for'), c.req.header('x-real-ip')),
     );
     if (!decision.ok) {
       c.header('Retry-After', String(decision.retryAfterSec));
+      record(429);
       return c.json(
         { error: 'rate_limited', message: 'Muitas requisições. Tente novamente em instantes.' },
         429,
       );
     }
 
-    const started = performance.now();
     await next();
 
     if (c.res.headers.get('content-type')?.includes('text/html')) {
       c.header('Content-Security-Policy', UI_CSP);
     }
+    record(c.res.status);
     requestLogger(logger, requestId).info('request', {
       method: c.req.method,
       path: pathname,
@@ -100,7 +162,7 @@ export function createApp(
   );
 
   const services = createApiServices(env);
-  registerRoutes(app, { env, meta, logger }, services);
+  registerRoutes(app, deps, services);
 
   app.notFound((c) =>
     c.json({ error: 'not_found', message: 'Recurso não encontrado.' }, 404),
@@ -117,5 +179,5 @@ export function createApp(
     );
   });
 
-  return { app, logger, services };
+  return { app, logger, services, requestLog };
 }

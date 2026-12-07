@@ -6,6 +6,9 @@
  * through POST /download (cached 5 minutes, at most 8 resolutions per search).
  * LEGACY: rest.opensubtitles.org with the public VLSub header, used only when
  * there is no key OR the official API answers 401/403, and allowLegacy is on.
+ * Sources without an IMDb id (Kitsu) are searched by title through the same
+ * legacy base (`/search/query-<slug>` / `/search/episode-<n>/query-<slug>`),
+ * because the official API has no keyless title endpoint.
  * No hardcoded proxy: the optional cfg.proxyUrl / OS_PROXY_URL travels through
  * request(); legacy calls never use a proxy. One shared 1 req / 1.1s throttle
  * gates every upstream call. search() never throws.
@@ -13,7 +16,7 @@
 
 import { USER_AGENT } from '../config/constants';
 import { createLogger } from '../logging/logger';
-import { iso6391Basic, normalizeLanguage } from '../matching/languages';
+import { iso6391Basic, isSameLanguage, normalizeLanguage } from '../matching/languages';
 import type { SearchQuery, SubtitleCandidate, SubtitleFormat } from '../types';
 import {
   createThrottle,
@@ -75,6 +78,66 @@ interface LegacyEntry {
 }
 
 const log = createLogger('info', { provider: 'opensubtitles' });
+
+/**
+ * Legacy title-search slug: lowercase, accents stripped, every run of
+ * non-alphanumeric characters collapsed to a single hyphen. Never percent-
+ * encoded — rest.opensubtitles.org 302-redirects `%20` instead of searching.
+ */
+export function slugifyTitle(title: string): string {
+  return title
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+
+/**
+ * Map a legacy `ISO639` value onto the variant the user requested, so a `pob`
+ * request returns `pob` (not bare `pt`). Legacy reports Brazilian Portuguese
+ * as any of `pob`, `pt-br`, `pt` or `por`; all of those resolve to the
+ * requested variant via the shared language matcher.
+ */
+export function mapLegacyLanguage(iso: string | undefined, requested: readonly string[] = []): string {
+  const canonical = normalizeLanguage(iso);
+  if (!canonical) return 'eng';
+  for (const code of requested) {
+    if (isSameLanguage(canonical, code)) return normalizeLanguage(code) ?? code;
+  }
+  return canonical;
+}
+
+/**
+ * Legacy REST path for a query. IMDb ids keep the historical imdbid paths;
+ * sources without an IMDb id (Kitsu) use the title query instead. The
+ * `/sublanguageid-<lang>` segment is emitted only for a single language.
+ * Returns null when the query carries neither an IMDb id nor a usable title.
+ */
+export function buildLegacyPath(query: SearchQuery): string | null {
+  const single = query.languages.length === 1 ? normalizeLanguage(query.languages[0]) : null;
+
+  if (query.imdbId) {
+    const numeric = query.imdbId.replace(/^tt/, '');
+    const path =
+      query.season != null && query.episode != null
+        ? `/search/episode-${query.episode}/imdbid-${numeric}/season-${query.season}`
+        : `/search/imdbid-${numeric}`;
+    return single ? `${path}/sublanguageid-${single}` : path;
+  }
+
+  if (query.title) {
+    const slug = slugifyTitle(query.title);
+    if (!slug) return null;
+    const path =
+      query.episode != null
+        ? `/search/episode-${query.episode}/query-${slug}`
+        : `/search/query-${slug}`;
+    return single ? `${path}/sublanguageid-${single}` : path;
+  }
+
+  return null;
+}
 
 /** Official API wants plain ISO 639-1 codes (pt, en) — no region suffixes. */
 function toOfficialLanguage(code: string): string {
@@ -147,8 +210,12 @@ export class OpenSubtitlesProvider implements Provider {
   /** Never throws: any transport/parse failure degrades to an empty list. */
   async search(query: SearchQuery, opts: SearchOptions = {}): Promise<ProviderSearchResult> {
     try {
-      if (!query.imdbId) return { subtitles: [] };
-      if (this.apiKey) {
+      const hasImdb = typeof query.imdbId === 'string' && query.imdbId.length > 0;
+      const hasTitle = typeof query.title === 'string' && query.title.trim().length > 0;
+      if (!hasImdb && !hasTitle) return { subtitles: [] };
+      // The official API only searches by IMDb id; title-only queries (Kitsu)
+      // always take the legacy path below.
+      if (this.apiKey && hasImdb) {
         const official = await this.searchOfficial(query, opts);
         if (official !== null) return { subtitles: official };
         // 401/403: fall through to the legacy fallback when it is allowed.
@@ -294,23 +361,15 @@ export class OpenSubtitlesProvider implements Provider {
   }
 
   /**
-   * Legacy REST fallback. Path building replicates the reference: episode
-   * searches carry /episode-<ep>/imdbid-<n>/season-<s>, and the
-   * /sublanguageid-<canonical> segment appears only for a single requested
-   * language. Never proxied — regional blocking is accepted as-is.
+   * Legacy REST fallback. IMDb queries keep the imdbid paths; sources without
+   * an IMDb id use `query-<slug>` title search instead. The
+   * `/sublanguageid-<canonical>` segment appears only for a single requested
+   * language. Slugs use hyphens — `%20` 302-redirects and returns nothing.
+   * Never proxied — regional blocking is accepted as-is.
    */
   private async searchLegacy(query: SearchQuery, opts: SearchOptions): Promise<SubtitleCandidate[]> {
-    const numeric = (query.imdbId as string).replace(/^tt/, '');
-    let path: string;
-    if (query.season != null && query.episode != null) {
-      path = `/search/episode-${query.episode}/imdbid-${numeric}/season-${query.season}`;
-    } else {
-      path = `/search/imdbid-${numeric}`;
-    }
-    if (query.languages.length === 1) {
-      const single = normalizeLanguage(query.languages[0]);
-      if (single) path += `/sublanguageid-${single}`;
-    }
+    const path = buildLegacyPath(query);
+    if (!path) return [];
 
     await this.throttle();
     const res = await request(
@@ -343,7 +402,7 @@ export class OpenSubtitlesProvider implements Provider {
         provider: this.name,
         id: `os-${entry.IDSubtitle ?? fileId ?? 'unknown'}`,
         url,
-        language: normalizeLanguage(entry.ISO639) ?? 'eng',
+        language: mapLegacyLanguage(entry.ISO639, query.languages),
         fileName: entry.SubFileName,
         format: legacyFormat(entry.SubFormat),
         release: entry.MovieReleaseName,

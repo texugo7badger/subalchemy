@@ -2,6 +2,56 @@
 
 Datas em formato ISO (AAAA-MM-DD). Estrutura inspirada em Keep a Changelog.
 
+## [0.1.3] - 2026-12-07
+
+Geração funcional: a legenda precisa **aparecer na TV, sem chave e rápido**.
+Este é o caminho filme/série/anime keyless — não a camada visual.
+
+### Corrigido
+
+- **Modo keyless é o padrão no desktop.** `resolveAllowLegacy`
+  (`src/config/userConfig.ts`) virou a única fonte da verdade: sem chave da
+  OpenSubtitles em modo desktop, o caminho legado nasce **LIGADO**; escolha
+  explícita (`true`/`false`) e `OS_ALLOW_LEGACY` continuam vencendo; modo
+  `server` continua API-only. Antes o toggle avançado nascia desligado e quem
+  não tinha chave recebia **0 legendas** em `/subtitles/movie/…`.
+- **IDs Kitsu do Stremio em quatro formatos.** `kitsu:<id>`,
+  `kitsu:<id>:<ep>` (série sem temporada → temporada 1 + episódio),
+  `kitsu:<id>:<season>:<ep>` e o legado `kitsu-<id>` são aceitos em
+  `src/routes/subtitles.ts`. O regex antigo rejeitava `kitsu:1555:1` e o
+  request da TV morria antes de buscar.
+- **Busca legada da OpenSubtitles por título com slug de hífens.**
+  `slugifyTitle` colapsa não-alfanuméricos em `-`; `%20` redireciona 302 e
+  volta vazio. Confirmado ao vivo: `query-naruto-shippuden` → 20 resultados
+  (ep. 1), 8 (ep. 52).
+- **AnimeTosho degradado por padrão.** O scraping público morreu (a busca
+  devolve 200 sem links de anexo); o provider nasce **desligado** com o
+  motivo visível no health (`ANIMETOSHO_ENABLE=1` reativa) — em vez de
+  queimar ~5 s do deadline por request para devolver 0.
+- **Diagnóstico de conexão da TV.** Card *Conexão da TV* + botão *Testar
+  legenda* (`Filme · The Matrix`, `Anime · Naruto Shippuden`) separam "a TV
+  não chegou no servidor" de "os provedores retornaram 0"; o último pedido da
+  TV fica visível e o log de requisições é redigido
+  (`src/runtime/requestLog.ts`).
+
+### Adicionado
+
+- `tests/kitsu.test.ts`, `tests/providers-keyless.test.ts`,
+  `tests/tv-diagnostics.test.ts` — cobrem os quatro formatos de id Kitsu, o
+  default keyless e o caminho de diagnóstico da TV.
+- Troubleshooting **"TV sem legendas"** em `docs/INSTALL.md`, `README.md` e
+  `README.pt-BR.md`: URL de LAN (nunca `localhost`), mesma Wi-Fi, TCP 7777,
+  modo keyless sem chaves, anime Kitsu por id de episódio, AnimeTosho
+  degradado — e a promessa honesta de que **nem todo título tem legenda**.
+
+### Verificado
+
+- `bun run typecheck` limpo · `bun test` verde (**289 testes, 1859 expects,
+  16 arquivos, 0 falhas**).
+- `bun run build:desktop` 5/5 · `release/update-manifest.json` e
+  `release/checksums.txt` regenerados a partir dos binários reais ·
+  evidência em `evidence/functional-release.json`.
+
 ## [0.1.2] - 2026-12-07
 
 Geração de integração com o PC: ícone do app, autostart opcional e visibilidade

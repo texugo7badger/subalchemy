@@ -171,6 +171,42 @@ o desktop, `http://<IP-LAN-do-PC>:…` para a TV — e cole em *Instalar de URL*
 O fluxo HTTPS/VPS continua intacto: com `BASE_URL=https://…`, o manifest
 público e o deep link `stremio://` funcionam como projetados.
 
+## A TV não mostra nenhuma legenda? — diagnóstico
+
+Separe os dois problemas antes de suspeitar dos provedores: **a TV não chegou
+no servidor** e **os provedores retornaram 0** são falhas diferentes, com
+sintomas e correções diferentes.
+
+1. **Instale com o URL da LAN, nunca `localhost`.** No Stremio da TV use
+   `http://<IP-do-PC>:7777/<config>/manifest.json` — o card *Conexão da TV*
+   da página `/configure` mostra esse endereço e oferece QR. `localhost` na
+   TV aponta para a própria TV, não para o PC.
+2. **Mesma rede e porta liberada.** PC e TV na mesma Wi-Fi (ou cabo) e o
+   firewall do PC permitindo **TCP 7777** (ver [Firewall](#firewall)).
+3. **Use o card *Conexão da TV* e o botão *Testar legenda*.** O card mostra o
+   *último pedido da TV* recebido pelo servidor; *Testar legenda* faz uma
+   consulta real nas fontes (`Filme · The Matrix`, `Anime · Naruto Shippuden`)
+   sem abrir o Stremio. Se o teste passa no PC mas o card continua dizendo
+   *Nenhum pedido da TV*, a TV não está chegando no servidor — problema de
+   rede/instalação, não de legenda. O log do servidor registra cada
+   `/subtitles/...` recebido (`subtitles_resolved` com contagens), nunca
+   chaves.
+4. **Modo keyless: filmes e séries não exigem chave de API.** Sem chave, o
+   caminho legado da OpenSubtitles nasce **ligado por padrão no desktop** —
+   o toggle avançado *allowLegacy* só precisa ser desligado se você quiser
+   forçar modo API-only. Chaves de API **melhoram a cobertura**, mas não são
+   obrigatórias para usar o addon.
+5. **Anime (Kitsu): suportado por id de episódio.** `kitsu:<id>`,
+   `kitsu:<id>:<ep>` e `kitsu:<id>:<season>:<ep>` são aceitos; a busca é por
+   título na OpenSubtitles legada. O AnimeTosho está **degradado e desligado
+   por padrão** (a fonte pública parou de servir anexos de legenda) —
+   `ANIMETOSHO_ENABLE=1` reativa, sabendo que pode não retornar nada.
+6. **Cobertura é honesta: nem todo título tem legenda.** Se o card *Conexão
+   da TV* prova que a TV chegou e o *Testar legenda* volta
+   *nenhuma fonte devolveu legenda*, aquele título não tem legenda
+   disponível nas fontes atuais — trocar de idioma ou adicionar chaves de API
+   amplia a busca. O addon não promete cobertura universal.
+
 ## Como parar
 
 - **Ctrl+C** no terminal onde ele roda (desligamento limpo: configurações

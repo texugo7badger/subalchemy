@@ -1,11 +1,15 @@
 /**
- * System status surface: process identity, resource footprint, autostart.
+ * System status surface: process identity, resource footprint, autostart,
+ * TV request diagnostics and the subtitle self-test.
  *
- * Mounted at GET /api/system/status and POST /api/system/autostart — local,
- * no auth (same trust boundary as /api/config/save). The payload exists so the
- * user can *see* what the app is: one process named `subalchemy`, its PID, its
- * port, the few megabytes of RSS it costs, and whether it starts with the PC.
- * It never carries env values, provider keys, cookies or the hostname.
+ * Mounted at:
+ *  - GET  /api/system/status     process facts + last TV/subtitle request
+ *  - GET  /api/system/requests   bounded request ring buffer snapshot
+ *  - GET/POST /api/system/selftest  run the real provider resolver once
+ *  - POST /api/system/autostart  opt-in start-with-PC
+ *
+ * Local, no auth (same trust boundary as /api/config/save). Payloads never
+ * carry env values, provider keys, cookies or the hostname.
  *
  * Autostart is opt-in and default OFF. The write path lives in
  * src/runtime/autostart.ts and only ever touches SubAlchemy's own entry.
@@ -14,17 +18,32 @@
  *  - Linux:   `process.title` plus prctl(PR_SET_NAME) -> /proc/<pid>/comm,
  *             ps, top and pgrep show `subalchemy`.
  *  - Windows: the image name is the executable file name; installers MUST
- *             ship the binary as `subalchemy.exe` (the process cannot rename
- *             itself at runtime).
- *  - macOS:   the process name follows the .app bundle / LaunchAgent label
- *             (`subalchemy`), not the inner Mach-O.
+ *             ship the binary as `subalchemy.exe`.
+ *  - macOS:   the process name follows the .app bundle / LaunchAgent label.
  */
 
 import { arch as osArch, platform as osPlatform, release as osRelease, type as osType } from 'node:os';
 import { basename } from 'node:path';
+import type { Context } from 'hono';
 import type { AppHono, RouteDeps } from '../app';
 import { PROCESS_NAME, VERSION } from '../config/constants';
-import type { AppEnv, AppMeta } from '../types';
+import { resolveAllowLegacy } from '../config/userConfig';
+import { convertToSrt } from '../converters';
+import { capRequestedLanguages, getLanguageName, iso6391 } from '../matching/languages';
+import { getCinemetaMeta } from '../meta/cinemeta';
+import { getKitsuTitle } from '../meta/kitsu';
+import { createProviderManager } from '../providers';
+import { isValidUid } from '../store/userConfigStore';
+import type { SubtitleStore } from '../store/subtitleStore';
+import {
+  requestLog as defaultRequestLog,
+  resolveClientIp,
+  type RequestLog,
+} from '../runtime/requestLog';
+import { readCookie, UID_COOKIE, type ApiServices } from './api';
+import { stripJsonSuffix } from './http';
+import { parseMediaId } from './subtitles';
+import type { AppEnv, AppMeta, MediaType, SearchQuery, SubtitleCandidate, UserConfig } from '../types';
 import {
   disable,
   enable,
@@ -36,6 +55,9 @@ import {
 export { PROCESS_NAME };
 
 const BYTES_PER_MB = 1_048_576;
+const SELFTEST_ID_MAX = 200;
+const SELFTEST_SAMPLE_MAX = 5;
+const SELFTEST_LABEL_MAX = 120;
 
 /** Wire shape is owned by runtime/autostart.ts; kept exported for callers. */
 export type AutostartStatus = AutostartResult;
@@ -60,6 +82,43 @@ export interface SystemStatus {
   isInstalledBinary: boolean;
   autostart: AutostartStatus;
 }
+
+/** Input handed to the (default or injected) self-test resolver. */
+export interface SelfTestInput {
+  type: MediaType;
+  id: string;
+  /** Cookie-bound config, already normalized by the store; null when unset. */
+  config: UserConfig | null;
+  /** When true the resolver may convert + store one subtitle. */
+  store: boolean;
+}
+
+export interface SelfTestProviderRow {
+  id: string;
+  ok: boolean;
+  count: number;
+  ms: number;
+}
+
+export interface SelfTestSample {
+  lang: string;
+  name: string;
+}
+
+export interface SelfTestOutcome {
+  ok: boolean;
+  ms: number;
+  count: number;
+  languages: string[];
+  providers: SelfTestProviderRow[];
+  sample: SelfTestSample[];
+  /** Stored SRT id when ?store=1 and conversion succeeded. */
+  stored?: string | null;
+  error?: string;
+}
+
+/** Test seam: the real default resolver is `runDefaultSelfTest`. */
+export type SelfTestResolver = (input: SelfTestInput) => Promise<SelfTestOutcome>;
 
 function roundMb(bytes: number): number {
   return Math.round((bytes / BYTES_PER_MB) * 10) / 10;
@@ -124,13 +183,290 @@ export async function systemStatus(env: AppEnv, meta: AppMeta): Promise<SystemSt
   };
 }
 
-export function registerSystemRoutes(app: AppHono, deps: RouteDeps): void {
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === 'object' && value !== null && !Array.isArray(value);
+}
+
+/** Control chars out, whitespace collapsed, length capped; no URLs are used. */
+function safeLabel(value: string | undefined, fallback: string): string {
+  if (!value) return fallback;
+  const clean = value
+    .replace(/[\u0000-\u001f\u007f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  if (!clean) return fallback;
+  return clean.length > SELFTEST_LABEL_MAX ? `${clean.slice(0, SELFTEST_LABEL_MAX - 3)}...` : clean;
+}
+
+/** Redact anything that looks like a credential before surfacing an error. */
+function selfTestError(error: unknown): string {
+  const raw = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  const cleaned = raw
+    .replace(/([?&](?:api_key|apikey|api-key|token|key|secret|password|auth)=)[^&\s]*/gi, '$1***')
+    .split('\n')[0]
+    ?.trim();
+  if (!cleaned) return 'selftest_failed';
+  return cleaned.length > 160 ? `${cleaned.slice(0, 157)}...` : cleaned;
+}
+
+/** Build the same query shape the /subtitles route builds. */
+function buildQuery(
+  parsed: NonNullable<ReturnType<typeof parseMediaId>>,
+  type: MediaType,
+  languages: string[],
+  title: string | undefined,
+  year: number | undefined,
+): SearchQuery {
+  const query: SearchQuery = { type, languages };
+  if (parsed.imdbId) query.imdbId = parsed.imdbId;
+  if (parsed.kitsuId) query.kitsuId = parsed.kitsuId;
+  if (parsed.season !== undefined) query.season = parsed.season;
+  if (parsed.episode !== undefined) query.episode = parsed.episode;
+  if (title) query.title = title;
+  if (year !== undefined) query.year = year;
+  return query;
+}
+
+/** Per-provider candidate counts for the diagnostics table. */
+function countByProvider(subtitles: SubtitleCandidate[]): Map<string, number> {
+  const counts = new Map<string, number>();
+  for (const sub of subtitles) {
+    counts.set(sub.provider, (counts.get(sub.provider) ?? 0) + 1);
+  }
+  return counts;
+}
+
+/**
+ * The real resolver behind /api/system/selftest: same parser, same meta
+ * lookup, same bounded provider fan-out as /subtitles, but reports timings
+ * and per-provider counts instead of Stremio rows. Never throws.
+ */
+async function runDefaultSelfTest(
+  input: SelfTestInput,
+  env: AppEnv,
+  store?: SubtitleStore,
+): Promise<SelfTestOutcome> {
+  const started = performance.now();
+  const empty = (error: string): SelfTestOutcome => ({
+    ok: false,
+    ms: Math.round(performance.now() - started),
+    count: 0,
+    languages: [],
+    providers: [],
+    sample: [],
+    error,
+  });
+
+  try {
+    const rawId = stripJsonSuffix(input.id.trim());
+    const parsed = parseMediaId(input.type, rawId);
+    if (!parsed) return empty('invalid_id');
+
+    const config = input.config;
+    const requested = capRequestedLanguages(config?.languages, 3);
+    // English rides along as a fallback pool, exactly like the addon route.
+    const candidateLanguages =
+      requested.includes('eng') || requested.length >= 3 ? requested : [...requested, 'eng'];
+
+    let title: string | undefined;
+    let year: number | undefined;
+    let runtimeSec: number | null = null;
+    if (parsed.imdbId) {
+      const meta = await getCinemetaMeta(parsed.imdbId, input.type);
+      if (meta) {
+        title = meta.name ?? undefined;
+        year = meta.year ?? undefined;
+        runtimeSec = meta.runtimeMin ? meta.runtimeMin * 60 : null;
+      }
+    } else if (parsed.kitsuId) {
+      title = (await getKitsuTitle(parsed.kitsuId)) ?? undefined;
+    }
+
+    // Selftest is a keyless diagnostic: resolve the legacy path as a desktop
+    // install would (default ON when no key), while explicit config wins.
+    const allowLegacy = resolveAllowLegacy(config, {
+      mode: 'desktop',
+      hasApiKey: Boolean(config?.osApiKey ?? env.osApiKey),
+      envAllowLegacy: env.osAllowLegacy === 1 ? true : undefined,
+    });
+    const merged: AppEnv = { ...env, osAllowLegacy: allowLegacy ? 1 : 0 };
+    if (config?.osApiKey) merged.osApiKey = config.osApiKey;
+    if (config?.subdlApiKey) merged.subdlApiKey = config.subdlApiKey;
+    if (config?.subsourceApiKey) merged.subsourceApiKey = config.subsourceApiKey;
+    if (config?.wyzieApiKey) merged.wyzieApiKey = config.wyzieApiKey;
+
+    const manager = createProviderManager(merged);
+    const found = await manager.searchAll(
+      buildQuery(parsed, input.type, candidateLanguages, title, year),
+    );
+
+    const counts = countByProvider(found.subtitles);
+    const providers: SelfTestProviderRow[] = found.providerHealth.map((row) => ({
+      id: row.id,
+      ok: Boolean(row.ok),
+      count: counts.get(row.id) ?? 0,
+      ms: row.latencyMs ?? 0,
+    }));
+
+    const sample: SelfTestSample[] = found.subtitles
+      .slice(0, SELFTEST_SAMPLE_MAX)
+      .map((sub) => ({
+        lang: iso6391(sub.language),
+        name: safeLabel(sub.title ?? sub.release ?? sub.fileName, sub.provider),
+      }));
+
+    let stored: string | null = null;
+    if (input.store && store && found.subtitles.length > 0) {
+      // Store at most one converted subtitle per language (three languages max).
+      const bestByLanguage = new Map<string, SubtitleCandidate>();
+      for (const sub of found.subtitles) {
+        if (!bestByLanguage.has(sub.language)) bestByLanguage.set(sub.language, sub);
+      }
+      for (const sub of [...bestByLanguage.values()].slice(0, 3)) {
+        const converted = await convertToSrt(sub, {
+          timeoutMs: 6_000,
+          maxBytes: env.maxSubBytes,
+          expectedRuntimeMs: runtimeSec ? runtimeSec * 1_000 : undefined,
+        });
+        if (!converted) continue;
+        const entry = store.put({
+          provider: sub.provider,
+          language: sub.language,
+          languageName: getLanguageName(sub.language),
+          candidateId: sub.id,
+          release: sub.release,
+          srt: converted.srt,
+          score: sub.score ?? 0,
+          quality: 'selftest',
+          cueCount: converted.meta.cueCount,
+          durationMs: converted.meta.durationMs,
+          firstCueMs: converted.meta.firstCueMs,
+          sourceFormat: converted.meta.sourceFormat,
+        });
+        stored = entry.id;
+        break;
+      }
+    }
+
+    return {
+      ok: found.subtitles.length > 0,
+      ms: Math.round(performance.now() - started),
+      count: found.subtitles.length,
+      languages: candidateLanguages,
+      providers,
+      sample,
+      stored,
+    };
+  } catch (error) {
+    return { ...empty(selfTestError(error)) };
+  }
+}
+
+interface SelfTestRequest {
+  type: MediaType;
+  id: string;
+  store: boolean;
+}
+
+/** Parse GET query or POST JSON; null means 400. */
+async function readSelfTestRequest(c: Context): Promise<SelfTestRequest | null> {
+  let type: unknown = c.req.query('type');
+  let id: unknown = c.req.query('id');
+  const storeRaw = c.req.query('store');
+  let store = storeRaw === '1' || storeRaw === 'true';
+
+  if (c.req.method === 'POST') {
+    const body = await c.req.json<unknown>().catch(() => null);
+    if (isRecord(body)) {
+      if (typeof body.type === 'string') type = body.type;
+      if (typeof body.id === 'string') id = body.id;
+      if (typeof body.store === 'boolean') store = body.store;
+      else if (body.store === '1' || body.store === 'true') store = true;
+    }
+  }
+
+  if (type !== 'movie' && type !== 'series') return null;
+  const cleanId = typeof id === 'string' ? id.trim().slice(0, SELFTEST_ID_MAX) : '';
+  if (!cleanId) return null;
+  return { type, id: cleanId, store };
+}
+
+export function registerSystemRoutes(
+  app: AppHono,
+  deps: RouteDeps,
+  services?: ApiServices,
+  stremio?: { store: SubtitleStore },
+): void {
   const { env, meta } = deps;
+  const log: RequestLog = deps.requestLog ?? defaultRequestLog;
+  const resolver: SelfTestResolver =
+    deps.selfTestResolver ??
+    ((input: SelfTestInput) => runDefaultSelfTest(input, env, stremio?.store));
+  /** One selftest per client address at a time — protects the providers. */
+  const inFlight = new Set<string>();
 
   app.get('/api/system/status', async (c) => {
     c.header('Cache-Control', 'no-store');
-    return c.json(await systemStatus(env, meta));
+    const status = await systemStatus(env, meta);
+    // The TV question is answered here too: "did it ever call /subtitles?".
+    return c.json({ ...status, lastTv: log.lastTv(), lastSubtitle: log.lastSubtitle() });
   });
+
+  app.get('/api/system/requests', (c) => {
+    c.header('Cache-Control', 'no-store');
+    return c.json(log.snapshot());
+  });
+
+  const selfTest = async (c: Context): Promise<Response> => {
+    const request = await readSelfTestRequest(c);
+    if (!request) {
+      return c.json(
+        {
+          ok: false,
+          error: 'invalid_request',
+          message: 'Informe type=movie|series e id=<id>.',
+        },
+        400,
+      );
+    }
+
+    const ip = resolveClientIp(c.req.header('x-forwarded-for'), c.req.header('x-real-ip'));
+    if (inFlight.has(ip)) {
+      return c.json(
+        {
+          ok: false,
+          error: 'in_flight',
+          message: 'Já existe um autoteste em execução para este IP.',
+        },
+        429,
+      );
+    }
+
+    inFlight.add(ip);
+    try {
+      const uid = readCookie(c.req.header('cookie'), UID_COOKIE);
+      const config = services && isValidUid(uid) ? services.configs.get(uid) : null;
+      const outcome = await resolver({ ...request, config });
+      c.header('Cache-Control', 'no-store');
+      return c.json(outcome);
+    } catch {
+      // The resolver is contractually total; this is belt-and-braces.
+      return c.json({
+        ok: false,
+        ms: 0,
+        count: 0,
+        languages: [],
+        providers: [],
+        sample: [],
+        error: 'selftest_failed',
+      });
+    } finally {
+      inFlight.delete(ip);
+    }
+  };
+
+  app.get('/api/system/selftest', selfTest);
+  app.post('/api/system/selftest', selfTest);
 
   /**
    * Enable/disable start-with-PC. Opt-in: this is the only write path.

@@ -20,6 +20,7 @@ import QRCode from 'qrcode';
 import type { AppHono, RouteDeps } from '../app';
 import { requestBaseUrl } from '../routes/http';
 import { encodeConfig } from '../config/configCodec';
+import { normalizeUserConfig, resolveAllowLegacy } from '../config/userConfig';
 import { lanUrls } from '../runtime/lan';
 import { renderLanding } from './landing';
 import { renderConfigure } from './configure';
@@ -110,13 +111,29 @@ function redirectForCookie(c: Context, locale: Locale, page: '/' | '/configure')
   return c.redirect(target, 302);
 }
 
-function render(c: Context, locale: Locale, baseUrl: string, page: '/' | '/configure'): Response {
-  const html = page === '/' ? renderLanding(locale, baseUrl) : renderConfigure(locale, baseUrl);
+function render(
+  c: Context,
+  locale: Locale,
+  baseUrl: string,
+  page: '/' | '/configure',
+  allowLegacyDefault: boolean,
+): Response {
+  const html =
+    page === '/'
+      ? renderLanding(locale, baseUrl)
+      : renderConfigure(locale, baseUrl, allowLegacyDefault);
   return c.html(html);
 }
 
 export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
   const { env } = deps;
+  // One resolved default mirrors ProviderPool: keyless desktop installs start
+  // the advanced legacy toggle ON; explicit saved configs override on restore.
+  const allowLegacyDefault = resolveAllowLegacy(null, {
+    mode: env.mode,
+    hasApiKey: Boolean(env.osApiKey),
+    envAllowLegacy: env.osAllowLegacy === 1,
+  });
 
   const servePage = (page: '/' | '/configure') =>
     async (c: Context): Promise<Response> => {
@@ -128,13 +145,13 @@ export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
         const target = locale === 'en' ? (page === '/' ? '/en' : '/en/configure') : page;
         const here = new URL(c.req.url).pathname;
         if (target !== here) return c.redirect(target, 302);
-        return render(c, locale, baseUrl, page);
+        return render(c, locale, baseUrl, page, allowLegacyDefault);
       }
       if (locale !== DEFAULT_LOCALE) {
         const moved = redirectForCookie(c, locale, page);
         if (moved) return moved;
       }
-      return render(c, locale, baseUrl, page);
+      return render(c, locale, baseUrl, page, allowLegacyDefault);
     };
 
   const serveEnPage = (page: '/' | '/configure') =>
@@ -146,7 +163,7 @@ export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
         return c.redirect(page, 302);
       }
       withLangCookie(c, 'en');
-      return render(c, 'en', baseUrl, page);
+      return render(c, 'en', baseUrl, page, allowLegacyDefault);
     };
 
   app.get('/', servePage('/'));
@@ -165,14 +182,25 @@ export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
     if (!Array.isArray(rec.languages) || rec.languages.length === 0) {
       return jsonErrorUi(c, 400, 'escolha pelo menos um idioma');
     }
-    const config = {
-      languages: rec.languages.filter((l): l is string => typeof l === 'string'),
-      subdlApiKey: typeof rec.subdlApiKey === 'string' ? rec.subdlApiKey : undefined,
-      subsourceApiKey: typeof rec.subsourceApiKey === 'string' ? rec.subsourceApiKey : undefined,
-      wyzieApiKey: typeof rec.wyzieApiKey === 'string' ? rec.wyzieApiKey : undefined,
-      osApiKey: typeof rec.osApiKey === 'string' ? rec.osApiKey : undefined,
-      allowLegacy: rec.allowLegacy === true,
-    };
+    const config = normalizeUserConfig(
+      {
+        languages: rec.languages.filter((l): l is string => typeof l === 'string'),
+        subdlApiKey: typeof rec.subdlApiKey === 'string' ? rec.subdlApiKey : undefined,
+        subsourceApiKey: typeof rec.subsourceApiKey === 'string' ? rec.subsourceApiKey : undefined,
+        wyzieApiKey: typeof rec.wyzieApiKey === 'string' ? rec.wyzieApiKey : undefined,
+        osApiKey: typeof rec.osApiKey === 'string' ? rec.osApiKey : undefined,
+        // Tri-state: omit the field when the page did not express an opinion,
+        // so the resolver (not a stray `false`) decides the keyless default.
+        allowLegacy: typeof rec.allowLegacy === 'boolean' ? rec.allowLegacy : undefined,
+      },
+      {
+        mode: env.mode,
+        hasApiKey: typeof rec.osApiKey === 'string' && rec.osApiKey.length > 0
+          ? true
+          : Boolean(env.osApiKey),
+        envAllowLegacy: env.osAllowLegacy === 1,
+      },
+    );
     const segment = encodeConfig(config, env.encryptionKey);
     const baseUrl = requestBaseUrl(c, env.baseUrl);
     const base = asUrl(baseUrl);

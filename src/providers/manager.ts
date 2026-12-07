@@ -80,6 +80,15 @@ function makeHealth(
   return health;
 }
 
+/** Reason a disabled provider is skipped, preferring its own health note. */
+function disabledReason(provider: Provider): string {
+  try {
+    return provider.health().lastError ?? 'disabled';
+  } catch {
+    return 'disabled';
+  }
+}
+
 /** Query params that must never appear verbatim in a message. */
 const SECRET_QS =
   /([?&](?:api_key|apikey|api-key|token|key|secret|password|auth)=)[^&]*/gi;
@@ -466,7 +475,7 @@ export class ProviderManager {
       } else if (wave.started.has(provider.name)) {
         rows.push(makeHealth(provider.name, false, state.latencyMs, 'global-deadline'));
       } else if (!provider.enabled) {
-        rows.push(makeHealth(provider.name, false, state.latencyMs, 'disabled'));
+        rows.push(makeHealth(provider.name, false, state.latencyMs, disabledReason(provider)));
       } else {
         rows.push(
           makeHealth(provider.name, false, state.latencyMs, state.lastError ?? 'skipped'),

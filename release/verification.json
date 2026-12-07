@@ -1,27 +1,136 @@
 {
-  "version": "0.1.2",
+  "version": "0.1.3",
   "date": "2026-12-07",
-  "hop": "system-verify — measure the real numbers (typecheck, tests, RSS, process name, autostart, locales, manifest)",
+  "hop": "functional-verify — prove the real user path, with the real network",
   "status": "verified",
   "verdict": "PASS",
-  "tests": { "passed": 250, "failed": 0, "expectCalls": 1654, "files": 13, "typecheck": "clean" },
-  "rssMb": 44.5,
-  "rssMbRangeObserved": "43.0–44.8",
-  "rssMbPsCrossCheck": 44.79,
-  "rssMeasurement": "process.memoryUsage().rss via GET /api/system/status (source-verified src/routes/system.ts:73-76), cross-checked with ps -p <pid> -o rss = 45864 KB",
-  "processName": "subalchemy (verified via ps -o comm and /proc/<pid>/stat)",
-  "autostartProof": {
-    "isolatedHome": "/tmp/autostart-home",
-    "enable": "POST /api/system/autostart {enabled:true} created ~/.config/autostart/subalchemy.desktop (243 bytes, [Desktop Entry], Exec=<binary> --no-open, X-GNOME-Autostart-enabled=true, NoDisplay=true)",
-    "statusAfterEnable": "enabled:true (embedded in GET /api/system/status)",
-    "disable": "POST {enabled:false} removed the file; status back to enabled:false",
-    "defaultState": "OFF (opt-in)",
-    "realHomeUntouched": true
+
+  "tests": {
+    "typecheck": "clean (tsc --noEmit, exit 0)",
+    "passed": 289,
+    "failed": 0,
+    "expectCalls": 1859,
+    "files": 16,
+    "durationMs": 1186,
+    "reRunInBuild": "green (289/0/1859)"
   },
-  "configure": { "pt": 200, "en": 200, "systemCard": "present in both locales", "rawI18nKeys": 0, "httpsLocalhost": 0 },
-  "manifest": { "path": "/default/manifest.json", "status": 200, "version": "0.1.2", "id": "org.subalchemy.addon" },
-  "serverStopped": true,
-  "evidence": "evidence/system-verify.json",
-  "defectsFound": 0,
-  "notes": "All 7 hop checks green. No trivial fixes needed. Bare GET /api/system/autostart is 404 by design (status lives in GET /api/system/status; routes at src/routes/system.ts:130,140) — not a defect. Real HOME autostart dir untouched; all runtime files untouched; no git push."
+
+  "artifact": {
+    "path": "dist/subalchemy-linux-x64",
+    "builtAt": "2026-12-07T03:22:16-03:00",
+    "rebuiltThisHop": true,
+    "why": "shipped binary predated the v0.1.3 source fixes (01:17 vs 03:15) — rebuilt from current source before measuring",
+    "run": "dist/subalchemy-linux-x64 --no-open --port 4332 --data-dir /tmp/subalchemy-functional (fresh, keyless, no ENCRYPTION_KEY)"
+  },
+
+  "goal": "no API keys -> a normal movie, a normal series and a Kitsu anime each return >= 1 subtitle; the TV can prove it reached the server; every request under the 10s provider deadline",
+  "goalMet": true,
+
+  "samples": [
+    {
+      "name": "movie_pob",
+      "cfg": "{\"languages\":[\"pob\"]}",
+      "allowLegacy": "omitted -> defaults true (keyless desktop)",
+      "request": "/<cfg>/subtitles/movie/tt0133093.json",
+      "http": 200,
+      "count": 1,
+      "ms": 1889,
+      "selected": "pt-br · NEUTRAL",
+      "providersUsed": "opensubtitles (candidates 100)",
+      "v0_1_2_was": "0 (advanced toggle defaulted OFF -> zero for keyless users)",
+      "assert": "count >= 1 PASS, ms < 10000 PASS"
+    },
+    {
+      "name": "series_eng",
+      "cfg": "{\"languages\":[\"eng\"]}",
+      "allowLegacy": "omitted -> defaults true",
+      "request": "/<cfg>/subtitles/series/tt0944947:1:1.json",
+      "http": 200,
+      "count": 1,
+      "ms": 2643,
+      "selected": "en · EXACT",
+      "providersUsed": "opensubtitles (candidates 42)",
+      "assert": "count >= 1 PASS, ms < 10000 PASS"
+    },
+    {
+      "name": "kitsu_anime_eng",
+      "cfg": "{\"languages\":[\"eng\"]}",
+      "allowLegacy": "omitted -> defaults true",
+      "request": "/<cfg>/subtitles/series/kitsu:1555:1:1.json",
+      "http": 200,
+      "count": 1,
+      "ms": 1557,
+      "selected": "en · EXACT",
+      "providersUsed": "opensubtitles legacy title query (candidates 20) — no imdbId needed",
+      "fallbackAlsoChecked": "kitsu:1555:1 -> count 1, 790ms (not required; 4-part id passed outright)",
+      "v0_1_2_was": "0 (kitsu id regex + dead AnimeTosho)",
+      "assert": "count >= 1 PASS, ms < 10000 PASS"
+    }
+  ],
+
+  "timing": {
+    "max_ms": 2643,
+    "over_10000ms": [],
+    "flagged": [],
+    "kitsu_breakdown": "1557ms total = ~314ms OpenSubtitles legacy search (20 results) + ~1.24s download/conversion of candidates; AnimeTosho contributed 0ms",
+    "deadline_s": 10
+  },
+
+  "tv_proof": {
+    "sent": "GET /<cfg>/manifest.json with User-Agent 'Tizen 9.0' and X-Forwarded-For 192.168.0.50",
+    "http": 200,
+    "lastTv": {
+      "ip": "192.168.0.50",
+      "userAgent": "Tizen 9.0",
+      "method": "GET",
+      "path": "/eyJsYW5ndWFnZXMiOlsicG9iIl19/manifest.json",
+      "status": 200,
+      "durationMs": 1,
+      "isTv": true
+    },
+    "assert": "GET /api/system/requests -> lastTv is exactly that request -> PASS",
+    "crossChecks": [
+      "recent[] holds exactly one isTv entry, identical to lastTv",
+      "server log records the same request as status 200",
+      "subtitle requests are logged separately (lastSubtitle / isSubtitle:true)"
+    ],
+    "real_tv_status": "the user's TV still has to be pointed at the LAN URL — v0.1.2 logs showed only manifest fetches and no /subtitles call from the TV. This hop proves the server side records and attributes TV traffic the moment it arrives; TV-side connection diagnostic + LAN install guidance live in evidence/tv-diagnostics.json and the install docs (out of scope for this hop)."
+  },
+
+  "selftest": {
+    "cmd": "GET /api/system/selftest?type=movie&id=tt0133093",
+    "http": 200,
+    "ok": true,
+    "count": 73,
+    "ms": 24,
+    "providers": [
+      { "id": "opensubtitles", "ok": true, "count": 73, "ms": 22 },
+      { "id": "animetosho", "ok": false, "count": 0, "ms": 0 },
+      { "id": "subdl", "ok": false, "count": 0, "ms": 0 },
+      { "id": "subsource", "ok": false, "count": 0, "ms": 0 },
+      { "id": "wyzie", "ok": false, "count": 0, "ms": 0 }
+    ],
+    "assert": "count >= 1 PASS, providers shown PASS"
+  },
+
+  "speed": {
+    "animetosho_disabled": true,
+    "animetosho_network_calls_this_run": 0,
+    "animetosho_ms": 0,
+    "kitsu_elapsed_dominated_by": "opensubtitles legacy search + candidate conversion",
+    "slowest_request_ms": 2641,
+    "log_entries_over_5000ms": 0,
+    "assert": "Kitsu request does not spend 5s on AnimeTosho -> PASS"
+  },
+
+  "live_provider_status": "OpenSubtitles legacy answered every sample keyless — no provider was down for the paths proven here. animetosho is intentionally DISABLED (its scraping target returns 200 with no subtitle links); subdl/subsource/wyzie returned 0 for these three ids this run (wyzie showed HTTP 429 during unit tests). Nothing invented: every count came from a live response.",
+  "evidence": "evidence/functional.json",
+  "defectsFound": 1,
+  "defectsFixed": [
+    "stale dist binary rebuilt from v0.1.3 source (build-only, no source change)"
+  ],
+  "defectsOpen": [
+    "VERSION file still 0.1.2 -> manifest reports 0.1.2; the 0.1.3 bump belongs to the release/publish hop (flagged, not touched here)"
+  ],
+  "notes": "All hop checks green: typecheck clean, 289/0 tests, three keyless samples >= 1 subtitle (1889/2643/1557ms, none >= 10000ms), TV manifest attributed to lastTv with ip 192.168.0.50 + Tizen 9.0, selftest count 73 with providers listed, AnimeTosho contributing 0ms. Runtime files untouched; no git push; no keys logged; pt-BR default and /en preserved."
 }

@@ -15,6 +15,7 @@ import type { Context } from 'hono';
 import type { AppHono, RouteDeps } from '../app';
 import { configFingerprint, decodeConfig } from '../config/configCodec';
 import { APP_NAME } from '../config/constants';
+import { resolveAllowLegacy } from '../config/userConfig';
 import { convertToSrt, type ConvertResult } from '../converters';
 import { applySelect, languageMatches } from '../matching';
 import { capRequestedLanguages, iso6391 } from '../matching/languages';
@@ -70,7 +71,13 @@ export class ProviderPool {
     if (config?.subdlApiKey) merged.subdlApiKey = config.subdlApiKey;
     if (config?.subsourceApiKey) merged.subsourceApiKey = config.subsourceApiKey;
     if (config?.wyzieApiKey) merged.wyzieApiKey = config.wyzieApiKey;
-    if (config?.allowLegacy !== undefined) merged.osAllowLegacy = config.allowLegacy ? 1 : 0;
+    merged.osAllowLegacy = resolveAllowLegacy(config, {
+      mode: merged.mode,
+      hasApiKey: Boolean(merged.osApiKey),
+      envAllowLegacy: merged.osAllowLegacy === 1,
+    })
+      ? 1
+      : 0;
 
     const manager = createProviderManager(merged);
     this.managers.set(fingerprint, manager);
@@ -83,7 +90,7 @@ export class ProviderPool {
   }
 }
 
-interface ParsedMediaId {
+export interface ParsedMediaId {
   imdbId?: string;
   kitsuId?: string;
   season?: number;
@@ -108,7 +115,13 @@ interface AddonSubtitle {
 }
 
 const IMDB_RE = /^(tt\d{5,10})(?::(\d{1,4}):(\d{1,4}))?$/i;
-const KITSU_RE = /^kitsu[-:]?(\d{1,10})(?::(\d{1,4}):(\d{1,4}))?$/i;
+// Stremio's Kitsu ids arrive in four shapes:
+//   kitsu:<id>                 seasonless series/movie (title-only search)
+//   kitsu:<id>:<episode>       seasonless series, episode implies season 1
+//   kitsu:<id>:<season>:<ep>   explicit season/episode
+//   kitsu-<id>                 legacy dash form, same as the bare form
+// The id is always numeric; anything else fails the regex (never throws).
+const KITSU_RE = /^kitsu(?:[-:](\d{1,10}))(?::(\d{1,4}))?(?::(\d{1,4}))?$/i;
 
 function toIndex(raw: string | undefined): number | undefined {
   if (raw === undefined) return undefined;
@@ -116,7 +129,7 @@ function toIndex(raw: string | undefined): number | undefined {
   return Number.isInteger(value) && value >= 0 && value <= 9_999 ? value : undefined;
 }
 
-function parseMediaId(type: MediaType, id: string): ParsedMediaId | null {
+export function parseMediaId(type: MediaType, id: string): ParsedMediaId | null {
   const imdb = IMDB_RE.exec(id);
   if (imdb) {
     const base = imdb[1];
@@ -137,10 +150,19 @@ function parseMediaId(type: MediaType, id: string): ParsedMediaId | null {
     if (!base) return null;
     const parsed: ParsedMediaId = { kitsuId: base };
     if (type === 'series') {
-      const season = toIndex(kitsu[2]);
-      const episode = toIndex(kitsu[3]);
-      if (season !== undefined) parsed.season = season;
-      if (episode !== undefined) parsed.episode = episode;
+      const first = toIndex(kitsu[2]);
+      const second = toIndex(kitsu[3]);
+      if (first !== undefined && second !== undefined) {
+        // kitsu:<id>:<season>:<episode>
+        parsed.season = first;
+        parsed.episode = second;
+      } else if (first !== undefined) {
+        // kitsu:<id>:<episode> — seasonless anime catalog.
+        parsed.season = 1;
+        parsed.episode = first;
+      }
+      // No trailing numbers: a seasonless series. Leave both undefined so the
+      // provider layer searches by title instead of inventing episode 1.
     }
     return parsed;
   }
@@ -286,7 +308,14 @@ async function handleSubtitles(
     const rawId = stripJsonSuffix(c.req.param('id') ?? '');
     const parsed = parseMediaId(type, rawId);
     if (!parsed) return c.json(empty);
-    if (type === 'series' && (parsed.season === undefined || parsed.episode === undefined)) {
+    // IMDb series need a concrete episode. Kitsu series may legitimately be
+    // seasonless (`kitsu:<id>`); the provider layer then searches by title,
+    // which is the only keyless path OpenSubtitles offers for anime.
+    const seriesNeedsEpisode =
+      type === 'series' &&
+      parsed.kitsuId === undefined &&
+      (parsed.season === undefined || parsed.episode === undefined);
+    if (seriesNeedsEpisode) {
       deps.logger.info('subtitles_missing_episode', { id: rawId, type });
       return c.json(empty);
     }
@@ -311,6 +340,10 @@ async function handleSubtitles(
     if (!title && extra.release) title = extra.release;
 
     const query: SearchQuery = { type, languages: requested };
+    // Kitsu requests carry only kitsuId at this layer: IMDb-only providers
+    // (SubDL) short-circuit on a missing imdbId instead of erroring, while
+    // title-based providers (OpenSubtitles legacy, AnimeTosho, SubSource,
+    // Wyzie) search the canonical title resolved above.
     if (parsed.imdbId) query.imdbId = parsed.imdbId;
     if (parsed.kitsuId) query.kitsuId = parsed.kitsuId;
     if (parsed.season !== undefined) query.season = parsed.season;

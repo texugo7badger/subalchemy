@@ -391,6 +391,43 @@ pre[data-copyable] code { color: var(--text); font-weight: 500; }
 .sys-autostart-note { font-size: var(--text-xs); margin: 0; }
 .sys-live { font-size: var(--text-sm); color: var(--accent-strong); min-height: 1.3em; margin: 0.7rem 0 0; }
 .sys-live:empty { margin: 0; min-height: 0; }
+
+/* TV connection block inside the System card — same card language, no new accent. */
+.sys-tv { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1.1rem; }
+.sys-tv h3 {
+  display: flex; align-items: center; gap: 0.5rem;
+  font-size: 1rem; margin: 0 0 0.2rem;
+}
+.sys-tv h3::before {
+  content: ""; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--gold-glow), 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.sys-tv-lead { font-size: var(--text-sm); margin: 0.2rem 0 0.8rem; }
+.tv-last {
+  font-size: var(--text-sm); color: var(--muted);
+  margin: 0 0 0.4rem; min-height: 1.3em; overflow-wrap: break-word;
+}
+.tv-last.ok { color: var(--accent-strong); font-weight: 600; }
+.tv-test { margin-top: 1rem; }
+.tv-test-title { font-size: var(--text-sm); font-weight: 600; margin: 0; }
+.tv-test-buttons { display: flex; flex-wrap: wrap; gap: 0.5rem; margin-top: 0.55rem; }
+.tv-fixes {
+  margin-top: 1.1rem; background: var(--elevated);
+  border: 1px solid var(--line); border-radius: var(--radius); padding: 0 0.9rem;
+}
+.tv-fixes summary {
+  display: flex; align-items: center; gap: 0.5rem; cursor: pointer;
+  font-weight: 600; font-size: var(--text-sm); list-style: none; padding-block: 0.7rem;
+}
+.tv-fixes summary::-webkit-details-marker { display: none; }
+.tv-fixes summary .icon:last-child { margin-left: auto; transition: transform 0.2s ease; }
+.tv-fixes[open] summary .icon:last-child { transform: rotate(180deg); }
+.tv-fixes-body { padding: 0 0 1rem; }
+.tv-fixes-body p { font-size: var(--text-sm); margin: 0.4rem 0 0.3rem; }
+.tv-fix-url { font-size: var(--text-xs); word-break: break-all; color: var(--accent-strong); }
+.tv-fix-os { color: var(--muted); font-size: var(--text-xs); margin: 0.7rem 0 0.3rem; }
+.tv-fixes pre[data-copyable] { padding: 0.7rem 3rem 0.7rem 0.8rem; margin-bottom: 0.6rem; }
 [role="switch"]:disabled { opacity: 0.45; cursor: not-allowed; }
 
 /* ---------- Footer ---------- */

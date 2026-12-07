@@ -18,6 +18,7 @@ import { esc, LANGUAGES_UI } from './tokens';
 import { langSwitcher } from './landing';
 import { t, languageLabel, type Locale, DEFAULT_LOCALE } from './i18n';
 import { PROCESS_NAME, VERSION } from '../config/constants';
+import { resolveLan } from '../runtime/lan';
 
 const KEYS = ['subdl', 'subsource', 'wyzie', 'opensubtitles'] as const;
 const KEY_LABELS: Record<(typeof KEYS)[number], string> = {
@@ -68,15 +69,70 @@ ${items}
 </section>`;
 }
 
-function advancedToggles(tr: TFn): string {
+function advancedToggles(tr: TFn, allowLegacyDefault: boolean): string {
+  const checked = allowLegacyDefault ? ' checked' : '';
   return `<section aria-labelledby="adv-h">
 <h2 id="adv-h">${tr('cfg.adv.h2')}</h2>
 <div class="toggle-row">
-<input id="allow-legacy" type="checkbox" role="switch">
+<input id="allow-legacy" type="checkbox" role="switch" aria-checked="${allowLegacyDefault ? 'true' : 'false'}" data-default-legacy="${allowLegacyDefault ? 'true' : 'false'}"${checked}>
 <label for="allow-legacy">${tr('cfg.adv.label')}</label>
 </div>
 <p class="muted">${tr('cfg.adv.note')}</p>
 </section>`;
+}
+
+/**
+ * The TV-connection block inside the System card. Three honest signals:
+ *  1. the last TV request the server actually saw (or "none yet"),
+ *  2. the LAN manifest base URL (copyable, never loopback) + QR,
+ *  3. a real subtitle self-test against the live providers.
+ * The fixes stay server-rendered visible: without JS they are the only
+ * diagnostic a user has; app.js hides them once a TV request exists.
+ */
+function tvConnection(tr: TFn, port: number): string {
+  const lan = resolveLan(port);
+  const lanBase = lan.best ? `${lan.best}/manifest.json` : '';
+  const lanLine = lanBase
+    ? `<p><code class="tv-fix-url">${esc(lanBase)}</code></p>`
+    : '';
+  const firewallWin = `netsh advfirewall firewall add rule name="SubAlchemy" dir=in action=allow protocol=TCP localport=${port}`;
+  const firewallLinux = `sudo ufw allow ${port}/tcp`;
+  return `<div class="sys-tv" id="sys-tv" aria-labelledby="tv-h">
+<h3 id="tv-h">${tr('cfg.tv.h2')}</h3>
+<p class="muted sys-tv-lead">${tr('cfg.tv.lead')}</p>
+<p id="tv-last" class="tv-last" role="status" aria-live="polite">${esc(tr('cfg.tv.none'))}</p>
+<label class="sr-only" for="tv-lan-url">${tr('cfg.tv.lanLabel')}</label>
+<div class="manifest-row">
+<input id="tv-lan-url" type="text" readonly value="${esc(lanBase)}" placeholder="${tr('cfg.install.urlPlaceholder')}" aria-readonly="true">
+<button type="button" class="btn btn-outline btn-copy" data-copy="tv-lan-url" aria-label="${tr('cfg.tv.copyAria')}">${icon('copy')}</button>
+</div>
+<p id="tv-local-only" class="install-warn" hidden>${tr('cfg.install.localOnly')}</p>
+<div class="qr-box" id="tv-qr-box" hidden>
+<img id="tv-qr-img" src="" alt="${tr('cfg.install.qrAria')}" width="180" height="180">
+<p class="muted">${tr('cfg.install.qrNote')}</p>
+</div>
+<div class="tv-test">
+<p class="tv-test-title">${tr('cfg.tv.testH3')}</p>
+<p class="muted sys-tv-lead">${tr('cfg.tv.testLead')}</p>
+<div class="tv-test-buttons">
+<button type="button" class="btn btn-outline" data-selftest="movie" data-id="tt0133093">${tr('cfg.tv.btnMovie')}</button>
+<button type="button" class="btn btn-outline" data-selftest="series" data-id="kitsu:1555:1:1">${tr('cfg.tv.btnAnime')}</button>
+</div>
+<p id="tv-selftest" class="test-result" aria-live="polite"></p>
+</div>
+<details class="tv-fixes" id="tv-fixes" open>
+<summary>${tr('cfg.tv.fixesH3')}${icon('chevron')}</summary>
+<div class="tv-fixes-body">
+<p class="muted">${tr('cfg.tv.fix1')}</p>
+${lanLine}
+<p class="muted">${tr('cfg.tv.fix2', { port })}</p>
+<p class="tv-fix-os">${tr('cfg.tv.fixWin')}</p>
+<pre data-copyable><code>${esc(firewallWin)}</code></pre>
+<p class="tv-fix-os">${tr('cfg.tv.fixLinux')}</p>
+<pre data-copyable><code>${esc(firewallLinux)}</code></pre>
+</div>
+</details>
+</div>`;
 }
 
 /**
@@ -109,6 +165,7 @@ function systemCard(tr: TFn, port: number): string {
 </div>
 <p class="muted sys-autostart-note" id="sys-autostart-note">${tr('cfg.sys.autostartNote')}</p>
 </div>
+${tvConnection(tr, port)}
 <p id="sys-live" class="sys-live" role="status" aria-live="polite"></p>
 </section>`;
 }
@@ -172,7 +229,11 @@ function installCard(tr: TFn, port: number): string {
 </aside>`;
 }
 
-export function renderConfigure(locale: Locale = DEFAULT_LOCALE, baseUrl = 'https://subalchemy.local'): string {
+export function renderConfigure(
+  locale: Locale = DEFAULT_LOCALE,
+  baseUrl = 'https://subalchemy.local',
+  allowLegacyDefault = true,
+): string {
   const tr: TFn = (key, vars) => t(locale, key, vars);
   const enPrefix = locale === 'en' ? '/en' : '';
   const port = baseUrlPort(baseUrl);
@@ -196,7 +257,7 @@ export function renderConfigure(locale: Locale = DEFAULT_LOCALE, baseUrl = 'http
 <div class="configure-left">
 ${languagePicker(locale, tr)}
 ${keyAccordions(tr)}
-${advancedToggles(tr)}
+${advancedToggles(tr, allowLegacyDefault)}
 ${systemCard(tr, port)}
 </div>
 <div class="configure-right">

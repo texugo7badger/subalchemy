@@ -29,9 +29,10 @@ export function createStremioServices(env: AppEnv): StremioServices {
   };
 }
 
-export function registerStremioRoutes(app: AppHono, deps: RouteDeps): void {
+export function registerStremioRoutes(app: AppHono, deps: RouteDeps): StremioServices {
   const services = createStremioServices(deps.env);
   registerManifestRoutes(app, deps);
   registerSubtitleRoutes(app, deps, services);
   registerProxyRoutes(app, deps, { store: services.store });
+  return services;
 }

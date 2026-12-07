@@ -1,3 +1,96 @@
+# Notas de release — SubAlchemy v0.1.3
+
+**Data: 07/12/2026** · canal `stable` · addon `org.subalchemy.addon`
+
+## O que mudou
+
+**v0.1.3 é a geração funcional:** a legenda aparece na TV, sem chave de API e
+dentro do prazo de 10 s dos provedores. Nada aqui toca a camada visual.
+
+- **Keyless é o padrão no desktop.** Filmes e séries voltam legenda sem
+  nenhuma chave: o caminho legado da OpenSubtitles nasce ligado quando não há
+  chave e o modo é desktop (`resolveAllowLegacy`). Escolha explícita e
+  `OS_ALLOW_LEGACY` continuam mandando; VPS continua API-only. O toggle
+  avançado *allowLegacy* não joga mais o usuário para 0 legendas.
+- **Anime Kitsu funciona.** Os quatro formatos de id do Stremio são aceitos
+  (`kitsu:<id>`, `kitsu:<id>:<ep>`, `kitsu:<id>:<season>:<ep>`,
+  `kitsu-<id>`); `kitsu:<id>:<ep>` vira temporada 1 + episódio e a busca é
+  por título na OpenSubtitles legada.
+- **Slug legado com hífens.** `%20` na query redireciona 302 e volta vazio;
+  o slug colapsa em hífens — `query-naruto-shippuden` devolve 20 resultados
+  no ep. 1 e 8 no ep. 52 (medido ao vivo).
+- **AnimeTosho degradado e desligado por padrão.** A fonte pública parou de
+  servir anexos; em vez de gastar ~5 s do deadline para devolver 0, o
+  provider nasce desligado com o motivo no health (`ANIMETOSHO_ENABLE=1`
+  reativa).
+- **Conexão da TV diagnosticável.** Card *Conexão da TV* mostra o último
+  pedido recebido e o botão *Testar legenda* consulta as fontes de verdade —
+  separa "a TV não chegou no servidor" de "os provedores retornaram 0".
+- **Documentação honesta.** `docs/INSTALL.md`, `README.md` e
+  `README.pt-BR.md` ganham o troubleshooting "TV sem legendas" (LAN nunca
+  `localhost`, mesma Wi-Fi, TCP 7777, keyless, Kitsu, AnimeTosho) e dizem
+  claramente: **nem todo título tem legenda** — sem promessa de cobertura.
+
+### Verificação
+
+`bun run typecheck` limpo · `bun test` verde (289 testes, 1859 expects, 0
+falhas) · build desktop 5/5 · manifest e checksums (5/5) regenerados dos
+binários reais · evidência em `evidence/functional-release.json`.
+
+### Atualização
+
+Baixe o binário da sua plataforma em
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.3> e confira o
+SHA-256 em `release/checksums.txt`. O addon Stremio não muda: mesma
+manifestação `org.subalchemy.addon`, mesma URL, mesma assinatura.
+
+---
+
+# Release notes — SubAlchemy v0.1.3
+
+**Date: 2026-12-07** · channel `stable` · addon `org.subalchemy.addon`
+
+**v0.1.3 is the functional generation** — subtitles actually reach the TV,
+keyless, inside the 10 s provider deadline. The visual layer is untouched.
+
+- **Keyless by default on desktop.** Movies and series return subtitles with
+  no API key: the OpenSubtitles legacy path starts ON when there is no key
+  and the mode is desktop. Explicit choice and `OS_ALLOW_LEGACY` still win;
+  VPS stays API-only.
+- **Kitsu anime works.** All four Stremio id shapes are accepted
+  (`kitsu:<id>`, `kitsu:<id>:<ep>`, `kitsu:<id>:<season>:<ep>`,
+  `kitsu-<id>`); the seasonless form maps to season 1 + episode and searches
+  by title through OpenSubtitles legacy.
+- **Hyphenated legacy slugs.** `%20` in the query 302-redirects to nothing;
+  slugs collapse to hyphens (`query-naruto-shippuden` → 20 results at ep. 1,
+  8 at ep. 52, measured live).
+- **AnimeTosho degraded and off by default.** The public source stopped
+  serving attachments; instead of burning ~5 s of the deadline for 0 results,
+  the provider starts disabled with the reason in its health
+  (`ANIMETOSHO_ENABLE=1` re-enables it).
+- **TV connection is diagnosable.** The *TV connection* card shows the last
+  request received and *Test subtitle* runs a real provider query — it
+  separates "the TV never reached the server" from "the providers returned 0".
+- **Honest docs.** `docs/INSTALL.md`, `README.md` and `README.pt-BR.md` gain
+  the "TV shows no subtitles" troubleshooting (LAN URL never `localhost`,
+  same Wi-Fi, TCP 7777, keyless mode, Kitsu, AnimeTosho) and state plainly:
+  **some titles have no subtitle at all** — no coverage promises.
+
+### Verification
+
+`typecheck` clean · `bun test` green (289 tests, 1859 expects, 0 failures) ·
+desktop build 5/5 · manifest and checksums (5/5) regenerated from the actual
+binaries · evidence in `evidence/functional-release.json`.
+
+### Updating
+
+Grab your platform binary from
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.3> and check
+its SHA-256 against `release/checksums.txt`. The Stremio addon is unchanged:
+same `org.subalchemy.addon` manifest, same URL, same signature.
+
+---
+
 # Notas de release — SubAlchemy v0.1.2
 
 **Data: 07/12/2026** · canal `stable` · addon `org.subalchemy.addon`

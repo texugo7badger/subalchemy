@@ -244,7 +244,7 @@
         const v = (document.getElementById(`key-${p}`)?.value ?? '').trim();
         if (v) cfg[p + 'ApiKey'] = v;
       }
-      if ($('#allow-legacy')?.checked) cfg.allowLegacy = true;
+      cfg.allowLegacy = Boolean($('#allow-legacy')?.checked);
       return cfg;
     };
 
@@ -337,7 +337,11 @@
           if (input) input.value = v;
         }
       }
-      if (cfg.allowLegacy === true) $('#allow-legacy').checked = true;
+      const legacyToggle = $('#allow-legacy');
+      if (legacyToggle && typeof cfg.allowLegacy === 'boolean') {
+        legacyToggle.checked = cfg.allowLegacy;
+        legacyToggle.setAttribute('aria-checked', cfg.allowLegacy ? 'true' : 'false');
+      }
       state.languages = chips ? Array.from(document.querySelectorAll('.chip-toggle[aria-pressed="true"]')).map((c) => c.dataset.lang) : [];
     } catch { /* first visit — nothing to restore */ }
   }
@@ -445,6 +449,121 @@
     start();
   }
 
+  /* ---------- Configure: TV connection card (lastTv + LAN URL + QR + selftest) ---------- */
+  function fmtTvTime(ts) {
+    const date = new Date(Number(ts));
+    return Number.isNaN(date.getTime()) ? '' : date.toLocaleTimeString();
+  }
+
+  function initTvCard() {
+    const last = $('#tv-last');
+    const fixes = $('#tv-fixes');
+    const lanInput = $('#tv-lan-url');
+    const qrBox = $('#tv-qr-box');
+    const qrImg = $('#tv-qr-img');
+    const result = $('#tv-selftest');
+    const buttons = $$('[data-selftest]');
+    let testing = false;
+
+    // LAN install URL + QR from the existing endpoint. It requires explicit
+    // languages: reuse the saved config when one exists, otherwise the codec's
+    // own defaults ("no config yet"). The QR never encodes a loopback address.
+    (async () => {
+      try {
+        let languages = ['en', 'pt-br'];
+        try {
+          const saved = await fetch('/api/config/restore');
+          if (saved.ok) {
+            const s = await saved.json();
+            const list = s?.config?.languages;
+            if (Array.isArray(list) && list.length) languages = list.slice(0, 3);
+          }
+        } catch { /* first visit — codec defaults apply */ }
+        const res = await fetch('/api/install-url', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ languages }),
+        });
+        if (res.ok) {
+          const data = await res.json();
+          if (typeof data.lanUrl === 'string' && data.lanUrl.startsWith('http://')) {
+            if (lanInput) lanInput.value = data.lanUrl;
+            const qrUrl = typeof data.qrUrl === 'string' ? data.qrUrl : '';
+            if (data.qrSvg && qrUrl && !isLoopbackHost(new URL(qrUrl, window.location.origin).hostname)) {
+              qrImg.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(data.qrSvg);
+              qrBox.hidden = false;
+            }
+          } else {
+            const localOnly = $('#tv-local-only');
+            if (localOnly && data.reason === 'local-only') localOnly.hidden = false;
+          }
+        }
+      } catch { /* URLs stay as server-rendered; QR is decorative */ }
+
+      // "Did a TV ever call?" — /api/system/status carries lastTv.
+      try {
+        const res = await fetch('/api/system/status', { headers: { Accept: 'application/json' } });
+        if (!res.ok) return;
+        const s = await res.json();
+        const entry = s.lastTv;
+        if (entry && entry.path) {
+          if (last) {
+            last.textContent = `${I18N.tvLast ?? ''} ${fmtTvTime(entry.ts)} · ${entry.ip} · ${entry.path}`;
+            last.className = 'tv-last ok';
+          }
+          if (fixes) fixes.hidden = true;
+        }
+      } catch { /* keep the honest "none yet" copy */ }
+    })();
+
+    buttons.forEach((btn) => {
+      btn.addEventListener('click', async () => {
+        if (testing || !result) return;
+        testing = true;
+        buttons.forEach((b) => { b.disabled = true; });
+        result.textContent = I18N.keyTesting ?? '';
+        result.className = 'test-result';
+        try {
+          const res = await fetch(
+            `/api/system/selftest?type=${encodeURIComponent(btn.dataset.selftest)}&id=${encodeURIComponent(btn.dataset.id)}`,
+          );
+          const d = await res.json().catch(() => null);
+          if (!res.ok || !d) {
+            result.textContent = I18N.tvFail ?? '';
+            result.className = 'test-result err';
+            return;
+          }
+          const answered = Array.isArray(d.providers)
+            ? d.providers.filter((p) => p && p.ok).map((p) => p.id).slice(0, 4)
+            : [];
+          const providers = answered.length ? answered.join(', ') : (I18N.tvProvidersNone ?? '');
+          const first = Array.isArray(d.sample) && d.sample[0]
+            ? `${d.sample[0].lang} · ${d.sample[0].name}`
+            : (I18N.tvSampleNone ?? '');
+          if (d.ok) {
+            result.textContent = (I18N.tvResult ?? '')
+              .replace('{count}', String(d.count))
+              .replace('{ms}', String(d.ms))
+              .replace('{providers}', providers)
+              .replace('{sample}', first);
+            result.className = 'test-result ok';
+          } else {
+            result.textContent = (I18N.tvResultEmpty ?? '')
+              .replace('{count}', String(d.count ?? 0))
+              .replace('{ms}', String(d.ms ?? 0));
+            result.className = 'test-result err';
+          }
+        } catch {
+          result.textContent = I18N.keyNetwork ?? '';
+          result.className = 'test-result err';
+        } finally {
+          testing = false;
+          buttons.forEach((b) => { b.disabled = false; });
+        }
+      });
+    });
+  }
+
   /* ---------- Boot ---------- */
   attachCopyButtons();
   initTabs();
@@ -457,5 +576,6 @@
     const installTabs = initInstallTabs();
     initSave(state, installTabs);
     initSystemCard();
+    initTvCard();
   }
 })();

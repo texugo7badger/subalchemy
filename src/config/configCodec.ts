@@ -223,7 +223,7 @@ export function configFingerprint(config: UserConfig | null): string {
     config?.subdlApiKey ?? '',
     config?.subsourceApiKey ?? '',
     config?.wyzieApiKey ?? '',
-    config?.allowLegacy === true ? '1' : '0',
+    config?.allowLegacy === true ? '1' : config?.allowLegacy === false ? '0' : '2',
   ];
   return sha256(fields.join('\u0000')).slice(0, 24);
 }
