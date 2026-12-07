@@ -211,6 +211,9 @@ pre[data-copyable] code { color: var(--text); font-weight: 500; }
 .copy-btn:hover { color: var(--accent); border-color: var(--accent); }
 .copy-btn.copied { color: var(--on-gold); background: var(--accent); border-color: var(--accent); }
 
+/* hidden must always win over component display rules (btn, tab, etc.) */
+[hidden] { display: none !important; }
+
 /* ---------- FAQ ---------- */
 .faq-list { display: grid; gap: 0.8rem; }
 .faq { background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius); padding: 1rem 1.2rem; }
@@ -284,8 +287,51 @@ pre[data-copyable] code { color: var(--text); font-weight: 500; }
 .qr-box { text-align: center; margin-block: 1rem; }
 .qr-box img { background: #fff; border-radius: 10px; padding: 8px; }
 .qr-box .muted { font-size: var(--text-xs); }
-.install-card .btn { width: 100%; justify-content: center; margin-bottom: 0.7rem; }
+/* Full-width CTAs are direct children of the card only — icon copy buttons
+   inside .manifest-row keep their compact size. */
+.install-card > .btn { width: 100%; justify-content: center; margin-bottom: 0.7rem; }
+.manifest-row .btn-copy { flex: none; width: 2.4rem; height: 2.4rem; padding: 0; justify-content: center; }
 .note { font-size: var(--text-xs); }
+
+/* Install card: Desktop/TV segmented switch + copy-first states */
+.install-mode {
+  display: flex; width: 100%; margin-block: 0.2rem 0.9rem;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); overflow: hidden;
+}
+.install-tab {
+  flex: 1; min-height: 44px; padding: 0.45rem 0.6rem;
+  font: inherit; font-size: var(--text-sm); font-weight: 600;
+  cursor: pointer; color: var(--muted); background: transparent; border: 0;
+  transition: color 0.15s ease, background 0.15s ease;
+}
+.install-tab + .install-tab { border-left: 1px solid var(--line); }
+.install-tab:hover { color: var(--text); }
+.install-tab[aria-selected="true"] {
+  color: var(--on-gold);
+  background: linear-gradient(135deg, var(--accent), var(--accent-strong));
+  box-shadow: 0 0 14px var(--gold-glow);
+}
+.install-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -3px; border-radius: 8px; }
+.install-pane h3 { font-size: 1rem; margin-bottom: 0.15rem; }
+.pane-note { font-size: var(--text-xs); margin-top: 0.5rem; }
+.install-warn {
+  font-size: var(--text-xs); color: var(--accent-strong);
+  background: color-mix(in srgb, var(--accent) 10%, var(--surface));
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--line));
+  border-radius: 10px; padding: 0.55rem 0.75rem; margin: 0.7rem 0;
+}
+.copy-status { font-size: var(--text-sm); color: var(--accent-strong); min-height: 1.3em; margin: 0 0 0.4rem; }
+.copy-status:empty { margin: 0; min-height: 0; }
+
+/* Public HTTPS: the stremio:// CTA is primary, local blocks step aside. */
+.install-card[data-mode="https-deeplink"] .install-mode,
+.install-card[data-mode="https-deeplink"] .install-pane,
+.install-card[data-mode="https-deeplink"] .install-warn { display: none; }
+.install-card[data-mode="https-deeplink"] .copy-status { display: none; }
+@media (max-width: 560px) {
+  .install-tab { font-size: var(--text-xs); }
+}
 
 /* ---------- Footer ---------- */
 .site-footer { border-top: 1px solid var(--line); background: var(--surface); margin-top: var(--sp-section); }

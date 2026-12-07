@@ -69,6 +69,25 @@ bun run build:desktop      # dist/subalchemy-{linux,darwin,windows}-{x64,arm64}
 
 Instalação sem admin: `desktop/install.sh` (Linux/macOS) e `desktop/install.ps1` (Windows) baixam o binário do GitHub Releases para a pasta do usuário e criam atalho. O app roda em primeiro plano; fechar a janela encerra o servidor (sem segundo plano, sem serviço).
 
+## Instalação local (HTTP)
+
+O servidor local fala HTTP puro de propósito. O botão de deep link `stremio://` só aparece em origem **HTTPS real** (a VPS, com `BASE_URL=https://…`) — o Stremio converte `stremio://` em HTTPS, e o servidor local HTTP não consegue responder a esse fetch. Para instalar local, **copie o URL HTTP do manifest em vez de clicar no deep link**:
+
+1. Rode o binário e abra `/configure`, escolha os idiomas e salve.
+2. Copie o URL certo para cada aparelho — os dois aparecem na página:
+
+| Aparelho | URL para copiar |
+| --- | --- |
+| Stremio desktop (no mesmo PC) | `http://127.0.0.1:<porta>/<config>/manifest.json` |
+| TV ou outro aparelho | `http://<IP-LAN-do-PC>:<porta>/<config>/manifest.json` — também como QR (nunca `localhost`) |
+
+3. **Stremio desktop:** Addons → **Adicionar addon** → cole o URL `http://127.0.0.1:…`.
+4. **TV:** Stremio → **Addons** → **Instalar de URL** → cole o URL da LAN (ou escaneie o QR dele). PC ligado, TV e PC na mesma rede, e a porta TCP `<porta>` liberada no firewall do PC.
+
+Se o Stremio mostrar **"Failed to get addon manifest from https://localhost:7777/… — Failed to fetch: Load failed"**, é exatamente esse problema de upgrade para HTTPS — veja o [FAQ](docs/FAQ.md#o-stremio-mostra-failed-to-get-addon-manifest-from-httpslocalhost7777-manifestjson--failed-to-fetch-load-failed). Passo a passo completo: [`docs/INSTALL.md`](docs/INSTALL.md).
+
+O fluxo HTTPS/VPS não muda: com `BASE_URL=https://…` a página de configuração mostra o manifest HTTPS público e o deep link `stremio://` funciona como planejado.
+
 ## VPS + Stremio (15/12)
 
 ```bash

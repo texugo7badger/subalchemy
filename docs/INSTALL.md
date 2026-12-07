@@ -77,6 +77,40 @@ sha256sum -c checksums.txt
 Se estiver numa rede **pública** (sem endereço 192.168/10./172.16-31), o
 SubAlchemy avisa uma única vez — use `--local-only` se não quiser exposição.
 
+## Instalação local (HTTP) — Desktop e TV
+
+O servidor local é **HTTP puro** — de propósito. O botão de deep link
+`stremio://` só é oferecido em origem **HTTPS real** (a VPS com
+`BASE_URL=https://…`), porque o Stremio converte `stremio://` em HTTPS e o
+servidor local HTTP não responde a esse fetch. Instale local assim:
+
+1. Rode o binário e abra `http://127.0.0.1:7777/configure`
+   (`/en/configure` para inglês). Escolha os idiomas e **salve**.
+2. **Copie** o URL certo para o aparelho (a página mostra os dois, e a LAN
+   também como QR):
+
+   - **Stremio desktop (mesmo PC):** `http://127.0.0.1:<porta>/<config>/manifest.json`
+   - **TV / outro aparelho:** `http://<IP-LAN-do-PC>:<porta>/<config>/manifest.json`
+     (o QR aponta sempre para o IP da LAN, **nunca** para `localhost`).
+
+3. **Desktop Stremio:** Addons → **Adicionar addon** → cole o URL HTTP.
+   Não use o botão `stremio://` para instalação local.
+4. **TV:** Stremio → **Addons** → **Instalar de URL** → cole o URL da LAN
+   (ou escaneie o QR). PC ligado, TV e PC na mesma rede, porta TCP `<porta>`
+   liberada no firewall (ver [Firewall](#firewall)).
+
+### Erro: "Failed to get addon manifest from https://localhost:7777/... — Failed to fetch: Load failed"
+
+Esse é o sintoma clássico de ter usado o deep link `stremio://` numa origem
+HTTP local. O Stremio **converte `stremio://` em `https://`**, mas o servidor
+local fala apenas HTTP — logo o fetch falha. Em TV há um segundo problema:
+`localhost` na TV significa **a própria TV**, não o PC. A correção é sempre a
+mesma: ignore o `stremio://`, copie o **URL HTTP** — `http://127.0.0.1:…` para
+o desktop, `http://<IP-LAN-do-PC>:…` para a TV — e cole em *Instalar de URL*.
+
+O fluxo HTTPS/VPS continua intacto: com `BASE_URL=https://…`, o manifest
+público e o deep link `stremio://` funcionam como projetados.
+
 ## Como parar
 
 - **Ctrl+C** no terminal onde ele roda (desligamento limpo: configurações

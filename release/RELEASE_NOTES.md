@@ -1,3 +1,49 @@
+# Notas de release — SubAlchemy v0.1.1
+
+**Data: 06/12/2026** · canal `stable` · addon `org.subalchemy.addon`
+
+## O que mudou
+
+**v0.1.1 é o hotfix da instalação local.** No v0.1.0 o modal do Stremio
+mostrava `Failed to get addon manifest from https://localhost:7777/...`:
+o addon gerava um deep link `stremio://`, o Stremio o convertia em HTTPS e o
+servidor desktop é HTTP puro — e `localhost` numa TV significa a própria TV.
+
+- **Instalação local sem HTTPS e sem adivinhação.** Em HTTP o servidor devolve
+  URLs de manifesto copiáveis (`http-copy`): nada de `stremio://` onde o
+  Stremio não pode usá-lo.
+- **Duas URLs explícitas.** *URL Desktop* (`http://127.0.0.1:<porta>`, para
+  Stremio no mesmo PC) e *URL LAN/TV* (`http://<ip-privado>:<porta>`, para a
+  TV na rede de casa) — cada uma com botão de copiar.
+- **QR da URL LAN, nunca localhost.** O QR aponta para o endereço que a TV
+  consegue alcançar; se o servidor estiver preso em loopback, a UI avisa
+  (`--lan`) em vez de gerar um QR quebrado.
+- **Deep link só com HTTPS público real.** O fluxo VPS continua emitindo
+  `stremio://<host>/<config>/manifest.json` exatamente como antes — apenas
+  origens HTTPS públicas chegam lá.
+- **Identidade preservada.** Space Grotesk auto-hospedada, camadas escuras
+  `#05060F` / `#0B0E1E` / `#131A33` e o único acento dourado `#F0B429`;
+  nenhum novo direcionamento de design.
+
+### Verificação
+
+`bun run typecheck` limpo · `bun test` verde (210+ testes, incluindo
+`tests/install-url.test.ts` com os três modos) · 5/5 binários reconstruídos
+(Bun 1.4.5, cross-target) · `release/verification.json` na versão 0.1.1 com a
+checagem `install-local` rodando no binário compilado.
+
+### English summary
+
+v0.1.1 fixes local installation. The install modal no longer builds a
+`stremio://` deep link on plain-HTTP desktop servers (Stremio forces those to
+HTTPS, which fails). HTTP origins now return copy-first manifest URLs — a
+Desktop URL (`http://127.0.0.1:<port>`) and a LAN/TV URL (`http://<private-ip>:<port>`)
+plus a QR of the LAN URL (never `localhost`) — while the `stremio://` deep
+link is reserved for real public HTTPS origins, so the VPS flow is unchanged.
+Typecheck clean, 210+ tests green, 5/5 binaries rebuilt.
+
+---
+
 # Notas de release — SubAlchemy v0.1.0
 
 **Data alvo: 15/12/2026** · canal `stable` · addon `org.subalchemy.addon`

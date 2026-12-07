@@ -1,8 +1,13 @@
 /**
  * UI routes: landing + /configure in pt-BR, /en + /en/configure in English,
- * and the install-link endpoint the configure page needs (encrypted stremio://
- * URL + LAN-only QR). The config store and key probe live in routes/api.ts —
- * this module never touches secrets.
+ * and the install-link endpoint the configure page needs (local-aware manifest
+ * URLs + QR). The config store and key probe live in routes/api.ts — this
+ * module never touches secrets.
+ *
+ * Install policy: Stremio upgrades `stremio://` to HTTPS, so a plain-HTTP
+ * desktop server must never emit a deep link. HTTP origins return copyable
+ * manifest URLs (desktop + LAN) and a QR; only a real HTTPS public origin
+ * produces a `stremio://` link.
  *
  * Locale policy: default is pt-BR; English is explicit. ?lang=en|pt-BR is
  * honored once (renders + sets the sa_lang cookie). The sa_lang cookie then
@@ -15,22 +20,54 @@ import QRCode from 'qrcode';
 import type { AppHono, RouteDeps } from '../app';
 import { requestBaseUrl } from '../routes/http';
 import { encodeConfig } from '../config/configCodec';
+import { lanUrls } from '../runtime/lan';
 import { renderLanding } from './landing';
 import { renderConfigure } from './configure';
 import { isLocale, LANG_COOKIE, type Locale, DEFAULT_LOCALE } from './i18n';
 
-/** Private-network / localhost detection — QR only ever leaves over LAN. */
-function isLanOrigin(baseUrl: string): boolean {
+/** Loopback hostnames: a TV can never reach them, and HTTPS there is invalid. */
+function isLoopbackHost(hostname: string): boolean {
+  const host = hostname.toLowerCase().replace(/^\[/, '').replace(/\]$/, '');
+  return host === 'localhost' || host === '::1' || /^127\./.test(host) || host.endsWith('.localhost');
+}
+
+/** True when the server is bound only to loopback (no LAN surface exists). */
+function isLocalOnlyHost(host: string): boolean {
+  const trimmed = host.trim().toLowerCase();
+  if (trimmed === '') return false;
+  return isLoopbackHost(trimmed.replace(/^\[/, '').replace(/\]$/, ''));
+}
+
+function asUrl(raw: string): URL | null {
   try {
-    const host = new URL(baseUrl).hostname;
-    if (host === 'localhost' || host.endsWith('.local')) return true;
-    const v4 = host.match(/^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$/);
-    if (!v4) return false;
-    const [a, b] = [Number(v4[1]), Number(v4[2])];
-    return a === 10 || a === 127 || (a === 192 && b === 168) || (a === 172 && b >= 16 && b <= 31);
+    return new URL(raw);
   } catch {
-    return false;
+    return null;
   }
+}
+
+/** Base URL for links; `https://localhost` is downgraded (Stremio would reject it). */
+function httpSafeBaseUrl(raw: string): string {
+  const parsed = asUrl(raw);
+  if (!parsed) return 'http://127.0.0.1:7777';
+  if (parsed.protocol === 'https:' && isLoopbackHost(parsed.hostname)) {
+    return `http://${parsed.host}`;
+  }
+  return `${parsed.protocol}//${parsed.host}`;
+}
+
+/** Port from the resolved base URL first, then the runtime env fallback. */
+function resolveInstallPort(baseUrl: string, fallback: number): number {
+  const parsed = asUrl(baseUrl);
+  if (parsed?.port) {
+    const port = Number(parsed.port);
+    if (Number.isInteger(port) && port > 0 && port <= 65535) return port;
+  }
+  return fallback;
+}
+
+function manifestUrlFor(origin: string, segment: string): string {
+  return `${origin.replace(/\/+$/, '')}/${segment}/manifest.json`;
 }
 
 function jsonErrorUi(c: Context, status: 400, message: string): Response {
@@ -138,21 +175,55 @@ export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
     };
     const segment = encodeConfig(config, env.encryptionKey);
     const baseUrl = requestBaseUrl(c, env.baseUrl);
-    const manifestUrl = `${baseUrl}/${segment}/manifest.json`;
-    const installUrl = `stremio://${new URL(manifestUrl).host}/${segment}/manifest.json`;
+    const base = asUrl(baseUrl);
+    const port = resolveInstallPort(baseUrl, env.port);
+
+    const url = manifestUrlFor(httpSafeBaseUrl(baseUrl), segment);
+    const desktopUrl = manifestUrlFor(`http://127.0.0.1:${port}`, segment);
+
+    // The manifest is only reachable over the LAN when the server is not bound
+    // to loopback. lanUrls() already strips link-local and ranks private ranges.
+    const candidates = isLocalOnlyHost(env.host)
+      ? []
+      : lanUrls(port).map((origin) => manifestUrlFor(origin, segment));
+    const lanManifestUrls = [...new Set(candidates)];
+    const lanUrl = lanManifestUrls[0] ?? null;
+
+    // A TV cannot resolve the PC's loopback: prefer the LAN URL for the QR.
+    const qrUrl = lanUrl ?? desktopUrl;
+
+    // Stremio upgrades stremio:// to HTTPS, so only a real public HTTPS origin
+    // may produce a deep link. Plain HTTP (desktop/LAN) stays copy-first.
+    const publicHttps =
+      base?.protocol === 'https:' && !isLoopbackHost(base.hostname);
+    const installUrl = publicHttps
+      ? `stremio://${base?.host ?? ''}/${segment}/manifest.json`
+      : null;
+    const mode = installUrl ? 'https-deeplink' : 'http-copy';
+    const reason = installUrl ? 'public-https' : lanUrl ? 'local-http' : 'local-only';
+
     let qrSvg: string | undefined;
-    if (isLanOrigin(baseUrl)) {
-      try {
-        qrSvg = await QRCode.toString(manifestUrl, {
-          type: 'svg',
-          margin: 1,
-          errorCorrectionLevel: 'L',
-          color: { dark: '#0B0E1E', light: '#FFFFFF' },
-        });
-      } catch {
-        qrSvg = undefined; // QR is decorative for this flow; URL + deep link remain.
-      }
+    try {
+      qrSvg = await QRCode.toString(qrUrl, {
+        type: 'svg',
+        margin: 1,
+        errorCorrectionLevel: 'L',
+        color: { dark: '#0B0E1E', light: '#FFFFFF' },
+      });
+    } catch {
+      qrSvg = undefined; // QR is decorative: the copyable URLs remain.
     }
-    return c.json({ url: manifestUrl, installUrl, qrSvg });
+
+    return c.json({
+      url,
+      desktopUrl,
+      lanUrl,
+      lanUrls: lanManifestUrls,
+      qrUrl,
+      ...(qrSvg !== undefined ? { qrSvg } : {}),
+      installUrl,
+      mode,
+      reason,
+    });
   });
 }

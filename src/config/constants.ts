@@ -8,7 +8,7 @@
 
 export const APP_NAME = 'SubAlchemy';
 export const ADDON_ID = 'org.subalchemy.addon';
-export const VERSION = '0.1.0';
+export const VERSION = '0.1.1';
 export const USER_AGENT = `SubAlchemy/${VERSION}`;
 
 /** Base hosts only; paths live in the provider adapters (later hops). */

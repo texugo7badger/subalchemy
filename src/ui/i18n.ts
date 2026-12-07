@@ -170,18 +170,35 @@ const ptBR = {
     'Aceita candidatos fora dos critérios rígidos de episódio/tempo quando nada melhor é encontrado. Por padrão está desligado: um episódio errado é rejeitado de vez.',
   'cfg.install.h2': 'Instalar no Stremio',
   'cfg.install.step1': 'Salve a configuração — o link do manifesto é gerado com criptografia.',
-  'cfg.install.step2': 'Escaneie o QR no celular com o Stremio aberto, ou toque no botão dourado.',
+  'cfg.install.step2': 'Cole a URL no Stremio (Addons → Adicionar addon) ou escaneie o QR na aba TV.',
   'cfg.install.step3': 'Ative o addon no catálogo e assista.',
   'cfg.install.urlLabel': 'URL do manifesto',
   'cfg.install.urlPlaceholder': 'Configure e salve para gerar',
+  'cfg.install.modeAria': 'Onde o Stremio está instalado',
+  'cfg.install.tabDesktop': 'Este PC / Desktop',
+  'cfg.install.tabTv': 'TV / mesma Wi-Fi',
+  'cfg.install.desktopLabel': 'Stremio neste PC',
+  'cfg.install.desktopHow': 'No Stremio: Addons → Adicionar addon → cole esta URL.',
+  'cfg.install.tvLabel': 'Stremio na TV',
+  'cfg.install.lanUrlLabel': 'URL do manifesto na rede',
   'cfg.install.copyAria': 'Copiar URL do manifesto',
+  'cfg.install.copyLanAria': 'Copiar URL da rede',
+  'cfg.install.tvNote':
+    'O PC precisa ficar ligado, na mesma Wi-Fi, com a porta TCP {port} liberada no firewall.',
+  'cfg.install.localhostWarn':
+    'Na TV, localhost é a própria TV — use o endereço da rede abaixo.',
+  'cfg.install.localOnly':
+    'Rede local desativada (--local-only). Para liberar a TV, inicie o servidor com --host 0.0.0.0.',
   'cfg.install.qrAria': 'QR code do manifesto para instalar no Stremio',
   'cfg.install.qrNote':
-    'Aponte a câmera do celular. O QR só aparece quando o servidor está num endereço de rede local.',
+    'Aponte a câmera do celular. O QR usa sempre o endereço da rede — nunca localhost.',
   'cfg.install.save': 'Salvar e gerar link',
+  'cfg.install.copyPrimary': 'Copiar URL do Stremio',
   'cfg.install.install': 'Instalar no Stremio',
   'cfg.install.note':
     'A URL de instalação carrega sua configuração criptografada — ninguém além do seu servidor consegue ler as chaves.',
+  'cfg.install.noteHttp':
+    'Este servidor é HTTP local: o Stremio Desktop aceita a URL colada. O botão de instalação só existe em servidores HTTPS públicos.',
 
   // Client-side strings (injected as JSON for app.js)
   'client.copied': 'Copiado',
@@ -196,6 +213,7 @@ const ptBR = {
   'client.keyNetwork': 'Não foi possível falar com o servidor.',
   'client.saveEmpty': 'Escolha pelo menos um idioma',
   'client.saveError': 'Erro ao gerar o link — o servidor respondeu mal.',
+  'client.copyStatus': 'URL copiada — cole no Stremio (Addons → Adicionar addon).',
 } as const;
 
 export type CopyKey = keyof typeof ptBR;
@@ -340,18 +358,35 @@ const en: Record<CopyKey, string> = {
     'Accepts candidates outside the strict episode/timing criteria when nothing better is found. Off by default: a wrong episode is rejected outright.',
   'cfg.install.h2': 'Install in Stremio',
   'cfg.install.step1': 'Save the configuration — the manifest link is generated with encryption.',
-  'cfg.install.step2': 'Scan the QR with your phone while Stremio is open, or tap the gold button.',
+  'cfg.install.step2': 'Paste the URL into Stremio (Addons → Add addon) or scan the QR in the TV tab.',
   'cfg.install.step3': 'Enable the addon in the catalog and watch.',
   'cfg.install.urlLabel': 'Manifest URL',
   'cfg.install.urlPlaceholder': 'Configure and save to generate',
+  'cfg.install.modeAria': 'Where Stremio is installed',
+  'cfg.install.tabDesktop': 'This PC / Desktop',
+  'cfg.install.tabTv': 'TV / same Wi-Fi',
+  'cfg.install.desktopLabel': 'Stremio on this PC',
+  'cfg.install.desktopHow': 'In Stremio: Addons → Add addon → paste this URL.',
+  'cfg.install.tvLabel': 'Stremio on the TV',
+  'cfg.install.lanUrlLabel': 'Manifest URL on your network',
   'cfg.install.copyAria': 'Copy manifest URL',
+  'cfg.install.copyLanAria': 'Copy LAN URL',
+  'cfg.install.tvNote':
+    'The PC must stay on, on the same Wi-Fi, with TCP port {port} allowed in the firewall.',
+  'cfg.install.localhostWarn':
+    'On a TV, localhost means the TV — use the LAN address below.',
+  'cfg.install.localOnly':
+    'Local network disabled (--local-only). To enable the TV, start the server with --host 0.0.0.0.',
   'cfg.install.qrAria': 'Manifest QR code to install in Stremio',
   'cfg.install.qrNote':
-    'Point your phone camera at it. The QR only appears when the server is on a local-network address.',
+    'Point your phone camera at it. The QR always uses the network address — never localhost.',
   'cfg.install.save': 'Save and generate link',
+  'cfg.install.copyPrimary': 'Copy Stremio URL',
   'cfg.install.install': 'Install in Stremio',
   'cfg.install.note':
     'The install URL carries your configuration encrypted — no one but your server can read the keys.',
+  'cfg.install.noteHttp':
+    'This server is local HTTP: Stremio Desktop accepts the pasted URL. The install button only exists on public HTTPS servers.',
 
   // Client-side strings
   'client.copied': 'Copied',
@@ -366,6 +401,7 @@ const en: Record<CopyKey, string> = {
   'client.keyNetwork': 'Could not reach the server.',
   'client.saveEmpty': 'Choose at least one language',
   'client.saveError': 'Could not generate the link — the server responded badly.',
+  'client.copyStatus': 'URL copied — paste it into Stremio (Addons → Add addon).',
 };
 
 export const dictionaries: Record<Locale, Record<CopyKey, string>> = {
@@ -423,5 +459,6 @@ export function clientBundle(locale: Locale): Record<string, string> {
     keyNetwork: t(locale, 'client.keyNetwork'),
     saveEmpty: t(locale, 'client.saveEmpty'),
     saveError: t(locale, 'client.saveError'),
+    copyStatus: t(locale, 'client.copyStatus'),
   };
 }

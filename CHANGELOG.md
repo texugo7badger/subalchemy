@@ -2,6 +2,39 @@
 
 Datas em formato ISO (AAAA-MM-DD). Estrutura inspirada em Keep a Changelog.
 
+## [0.1.1] - 2026-12-06
+
+Hotfix da instalação local: o modal do Stremio falhava com
+`Failed to get addon manifest ... Load failed` porque o deep link `stremio://`
+era enviado para um servidor desktop HTTP puro (o Stremio força HTTPS) e o
+host `localhost` numa TV aponta para a própria TV, não para o PC.
+
+### Corrigido
+
+- **`POST /api/install-url` não emite mais `stremio://` em origens HTTP.**
+  Origens HTTP retornam URLs de manifesto copiáveis no modo `http-copy`; o
+  deep link `stremio://<host>/<config>/manifest.json` só aparece em origens
+  HTTPS públicas reais (modo `https-deeplink`). O fluxo VPS/HTTPS continua
+  idêntico ao de antes.
+- **URL Desktop e URL LAN/TV explícitas:** `desktopUrl` usa
+  `http://127.0.0.1:<porta>` (nunca `localhost`); `lanUrl`/`lanUrls` vêm do
+  ranking de IPs privados (`lanUrls()`); `https://localhost` na base é
+  rebaixado para `http://`.
+- **QR da URL LAN, nunca localhost:** o QR codifica a URL que a TV consegue
+  alcançar; só cai para a URL desktop quando o servidor está preso em
+  loopback (aviso `local-only` na UI).
+- **UI copy-first:** card de instalação mostra os campos copiáveis
+  (desktop/LAN) em HTTP; botão de deep link só quando há HTTPS público.
+  `installUrl` volta `null` em HTTP para o cliente nunca tentar o link
+  proibido.
+
+### Adicionado
+
+- `tests/install-url.test.ts` cobre os três modos (`https-deeplink`,
+  `http-copy`, `local-only`) e as garantias de QR/host.
+- Checagem `install-local` em `release/verification.json` prova o caminho
+  HTTP no binário compilado.
+
 ## [0.1.0] - 2026-12-06
 
 Reescrita completa do SubAlchemy a partir do zero — do runtime legado para a

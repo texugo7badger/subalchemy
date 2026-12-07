@@ -82,6 +82,25 @@ Data lives under `~/.local/share/subalchemy` (Linux), `~/Library/Application Sup
 
 The addon id is `org.subalchemy.addon`; existing installs keep working, and the `stremioAddonsConfig` signature is preserved for the catalog.
 
+## Local install (HTTP)
+
+The local server speaks plain HTTP on purpose. The **stremio:// deep link is only offered for real HTTPS origins** (the VPS, with `BASE_URL=https://…`) — Stremio upgrades `stremio://` to HTTPS, and a plain-HTTP local server cannot answer that fetch. For a local install, **copy the HTTP manifest URL instead of clicking the deep link**:
+
+1. Run the binary (Quick start, step 2) and open `/configure` (pt-BR) or `/en/configure`, pick your languages and save.
+2. Copy the right URL for your device — both are shown on the page:
+
+| Device | URL to copy |
+| --- | --- |
+| Desktop Stremio (same PC) | `http://127.0.0.1:<port>/<config>/manifest.json` |
+| TV or other device | `http://<PC-LAN-IP>:<port>/<config>/manifest.json` — also shown as a QR (never `localhost`) |
+
+3. **Desktop Stremio:** Addons → **Add addon** → paste the `http://127.0.0.1:…` manifest URL.
+4. **TV:** Stremio → **Addons** → **Install from URL** → paste the LAN URL (or scan its QR). Keep the PC on, both devices on the same Wi-Fi, and allow TCP `<port>` through the PC firewall.
+
+If Stremio shows **"Failed to get addon manifest from https://localhost:7777/… — Failed to fetch: Load failed"**, that is exactly the HTTPS-upgrade problem — see the [FAQ](docs/FAQ.en.md#stremio-says-failed-to-get-addon-manifest-from-httpslocalhost7777-manifestjson--failed-to-fetch-load-failed). Full walkthrough: [`docs/INSTALL.md`](docs/INSTALL.md#instalação-local-http--desktop-e-tv).
+
+The HTTPS/VPS flow is unchanged: with `BASE_URL=https://…` the configure page shows the public HTTPS manifest and the `stremio://` deep link works as designed.
+
 ## Languages
 
 23 variants out of the box, including **pt-BR**, **pt-PT**, generic **pt**, English, Spanish, French, German, Italian, Japanese, Chinese (Simplified/Traditional), Russian, Arabic, Hindi, Korean, Serbian, Croatian, Bosnian, Slovenian, Bulgarian, Greek, Turkish, Polish, Dutch, Hebrew and Vietnamese. Pick up to three priorities; SubAlchemy never auto-promotes pt-PT to satisfy a pt-BR request.

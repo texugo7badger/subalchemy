@@ -22,6 +22,7 @@ import {
   compressResponse,
   isCompressibleType,
 } from '../src/util/compress';
+import { VERSION } from '../src/config/constants';
 
 const dataDir = mkdtempSync(join(tmpdir(), 'subalchemy-compress-'));
 const logger = createLogger('silent');
@@ -159,7 +160,7 @@ describe('app chain', () => {
     expect(res.headers.get('vary')?.toLowerCase()).toContain('accept-encoding');
     const body = await gunzippedJson(res);
     expect(body.id).toBe('org.subalchemy.addon');
-    expect(body.version).toBe('0.1.0');
+    expect(body.version).toBe(VERSION);
   });
 
   test('GET /manifest.json stays plain JSON without the header', async () => {

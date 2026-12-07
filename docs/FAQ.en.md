@@ -18,6 +18,26 @@ SubAlchemy is not a TV app. Install **Stremio** on the TV (Tizen/Android TV), th
 
 Yes. The PC (or VPS) is the server: it queries the 5 providers, converts to SRT on the fly, and serves the TV. No PC, no subtitles — the TV stores nothing. To free your PC, deploy to a VPS (`docs/DEPLOY.md`).
 
+## Stremio says "Failed to get addon manifest from https://localhost:7777/... — Failed to fetch: Load failed"
+
+You used (or clicked) a `stremio://` deep link on a local HTTP origin.
+Stremio **upgrades `stremio://` to `https://`** — and the local SubAlchemy
+server speaks plain HTTP only, so the fetch fails. On a TV there's a second
+trap: `localhost` means **the TV itself**, not the PC. The fix:
+
+- **Desktop Stremio:** at `/configure`, **copy** the URL
+  `http://127.0.0.1:<port>/<config>/manifest.json` and paste it in
+  Addons → Add addon. **Do not use the `stremio://` button** for a local
+  install — it is only offered for real HTTPS origins (the VPS).
+- **TV:** copy or scan the **LAN QR** —
+  `http://<PC-IP>:<port>/<config>/manifest.json` (the QR never points to
+  `localhost`) — and paste it in Addons → Install from URL.
+- PC on, same network, TCP port allowed (see
+  [port blocked](#port-7777-is-blocked-what-do-i-do)).
+
+The VPS/HTTPS flow is unaffected: with `BASE_URL=https://…` the `stremio://`
+deep link is the right path there.
+
 ## Port 7777 is blocked. What do I do?
 
 - **Windows:** allow SubAlchemy in Defender Firewall (private networks); inbound rule for TCP 7777.

@@ -171,14 +171,73 @@
     });
   }
 
+  /* ---------- Configure: install card tabs (Desktop / TV) ---------- */
+  function isLoopbackHost(hostname) {
+    const host = String(hostname || '').toLowerCase();
+    return host === 'localhost' || host === '::1' || /^127\./.test(host) || host.endsWith('.localhost');
+  }
+
+  function initInstallTabs() {
+    const tabs = $$('.install-tab');
+    if (!tabs.length) return { isLanPage: () => false, selectIndex: () => {} };
+    const select = (tab, focus) => {
+      tabs.forEach((t) => {
+        const on = t === tab;
+        t.setAttribute('aria-selected', String(on));
+        t.tabIndex = on ? 0 : -1;
+        const pane = document.getElementById(t.getAttribute('aria-controls'));
+        if (pane) pane.hidden = !on;
+      });
+      if (focus) tab.focus();
+    };
+    tabs.forEach((t, i) => {
+      t.addEventListener('click', () => select(t));
+      t.addEventListener('keydown', (e) => {
+        const dir = e.key === 'ArrowRight' ? 1 : e.key === 'ArrowLeft' ? -1 : 0;
+        if (!dir) return;
+        e.preventDefault();
+        select(tabs[(i + dir + tabs.length) % tabs.length], true);
+      });
+    });
+    // Default: Desktop on a loopback page, TV when opened at a LAN IP.
+    const lanPage = !isLoopbackHost(window.location.hostname);
+    if (lanPage) select(tabs[1]);
+    return { isLanPage: () => lanPage, selectIndex: (i, focus) => select(tabs[i], focus) };
+  }
+
   /* ---------- Configure: save → install URL + QR + stremio:// ---------- */
-  function initSave(state) {
+  function initSave(state, installTabs) {
     const saveBtn = $('#btn-save');
+    if (!saveBtn) return;
+    const card = $('#install-card');
     const installBtn = $('#btn-install');
+    const primaryBtn = $('#btn-copy-primary');
     const urlInput = $('#manifest-url');
+    const lanInput = $('#lan-url');
     const qrBox = $('#qr-box');
     const qrImg = $('#qr-img');
-    if (!saveBtn) return;
+    const warn = $('#install-warn');
+    const localOnly = $('#install-local-only');
+    const tvTab = $('#tab-tv');
+    const status = $('#copy-status');
+    let lanUrl = null;
+
+    const showCopyStatus = () => {
+      if (!status) return;
+      status.textContent = I18N.copyStatus ?? 'URL copied.';
+      setTimeout(() => { if (status.textContent === (I18N.copyStatus ?? 'URL copied.')) status.textContent = ''; }, 6000);
+    };
+
+    if (primaryBtn) {
+      primaryBtn.addEventListener('click', () => {
+        // Best URL: LAN when the reader is on the TV tab, desktop otherwise.
+        const tvActive = tvTab && tvTab.getAttribute('aria-selected') === 'true';
+        const target = (tvActive && lanUrl) || urlInput.value || lanUrl || '';
+        if (target) copyText(target, primaryBtn);
+        showCopyStatus();
+      });
+    }
+
     const collect = () => {
       const cfg = { languages: state.languages };
       for (const p of ['subdl', 'subsource', 'wyzie', 'opensubtitles']) {
@@ -188,6 +247,50 @@
       if ($('#allow-legacy')?.checked) cfg.allowLegacy = true;
       return cfg;
     };
+
+    const showLocal = (data) => {
+      lanUrl = typeof data.lanUrl === 'string' && data.lanUrl.startsWith('http://') ? data.lanUrl : null;
+      if (card) card.dataset.mode = 'http-copy';
+      if (installBtn) { installBtn.hidden = true; installBtn.removeAttribute('href'); }
+      if (primaryBtn) primaryBtn.hidden = false;
+      $$('[data-note-https]').forEach((el) => { el.hidden = true; });
+      $$('[data-note-http]').forEach((el) => { el.hidden = false; });
+      const desktop = typeof data.desktopUrl === 'string' ? data.desktopUrl : data.url;
+      // Local mode is always plain http:// — never https://localhost.
+      urlInput.value = String(desktop ?? '').startsWith('http://') ? desktop : (data.url ?? '');
+      lanInput.value = lanUrl ?? '';
+      const hasLan = !!lanUrl;
+      if (tvTab) tvTab.hidden = !hasLan;
+      if (localOnly) localOnly.hidden = hasLan;
+      if (!hasLan && installTabs && installTabs.selectIndex) installTabs.selectIndex(0);
+      // The QR never encodes a loopback address while a LAN URL exists.
+      const qrUrl = typeof data.qrUrl === 'string' ? data.qrUrl : '';
+      if (hasLan && data.qrSvg && qrUrl && !isLoopbackHost(new URL(qrUrl, window.location.origin).hostname)) {
+        qrImg.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(data.qrSvg);
+        qrBox.hidden = false;
+      } else qrBox.hidden = true;
+      // Opened at localhost but a LAN URL exists: warn before it hits a TV.
+      if (warn) warn.hidden = !(lanUrl && isLoopbackHost(window.location.hostname));
+    };
+
+    const showDeeplink = (data) => {
+      if (card) card.dataset.mode = 'https-deeplink';
+      if (installBtn && typeof data.installUrl === 'string' && data.installUrl.startsWith('stremio://')) {
+        installBtn.href = data.installUrl;
+        installBtn.hidden = false;
+      }
+      if (primaryBtn) primaryBtn.hidden = true;
+      urlInput.value = data.url ?? '';
+      lanInput.value = data.lanUrl ?? '';
+      lanUrl = data.lanUrl ?? null;
+      if (warn) warn.hidden = true;
+      if (localOnly) localOnly.hidden = true;
+      if (data.qrSvg && data.qrUrl && !isLoopbackHost(new URL(data.qrUrl, window.location.origin).hostname)) {
+        qrImg.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(data.qrSvg);
+        qrBox.hidden = false;
+      } else qrBox.hidden = true;
+    };
+
     saveBtn.addEventListener('click', async () => {
       const cfg = collect();
       if (!cfg.languages.length) {
@@ -210,13 +313,8 @@
         });
         if (!res.ok) throw new Error('http ' + res.status);
         const data = await res.json();
-        urlInput.value = data.url;
-        installBtn.href = data.installUrl;
-        installBtn.hidden = false;
-        if (data.qrSvg) {
-          qrImg.src = 'data:image/svg+xml;utf8,' + encodeURIComponent(data.qrSvg);
-          qrBox.hidden = false;
-        } else qrBox.hidden = true;
+        if (data.mode === 'https-deeplink') showDeeplink(data);
+        else showLocal(data);
       } catch {
         urlInput.value = I18N.saveError ?? '';
       } finally { saveBtn.disabled = false; }
@@ -253,6 +351,7 @@
     const chips = initChips(state);
     restoreConfig(chips, state);
     initKeyTests(state);
-    initSave(state);
+    const installTabs = initInstallTabs();
+    initSave(state, installTabs);
   }
 })();

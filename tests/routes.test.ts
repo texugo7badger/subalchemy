@@ -13,6 +13,7 @@ import { join } from 'node:path';
 import { Hono } from 'hono';
 import type { AppEnv } from '../src/types';
 import type { RouteDeps } from '../src/app';
+import { VERSION } from '../src/config/constants';
 import { createApp } from '../src/server';
 import { createLogger } from '../src/logging/logger';
 import { loadEnv } from '../src/config/env';
@@ -38,7 +39,7 @@ describe('health and manifest', () => {
     expect(res.status).toBe(200);
     expect(body.ok).toBe(true);
     expect(body.name).toBe('SubAlchemy');
-    expect(body.version).toBe('0.1.0');
+    expect(body.version).toBe(VERSION);
     expect(body.providers).toEqual([]);
   });
 
