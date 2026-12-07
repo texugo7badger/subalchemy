@@ -8,8 +8,9 @@
 | Campo | Valor |
 |---|---|
 | Versão | **v0.1.1** |
-| Commit (main) | `0e5b5dba06863c950b3bbea44609b56e0f267259` |
+| Commit do release (destino da tag) | `0e5b5dba06863c950b3bbea44609b56e0f267259` |
 | Tag anotada | `v0.1.1` → objeto `f7b054c9a6dca5d822347fba7b376dbfea406b2b` → commit `0e5b5db` |
+| HEAD de `main` após este registro | `b3c655d` (apenas docs deste arquivo; tag permanece em `0e5b5db`) |
 | Repositório | https://github.com/texugo7badger/subalchemy |
 | Release | https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.1 |
 | Canal | `stable` |
