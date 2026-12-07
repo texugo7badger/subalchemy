@@ -1,191 +1,82 @@
-# Notas de release — SubAlchemy v0.1.1
+# Notas de release — SubAlchemy v0.1.2
 
-**Data: 06/12/2026** · canal `stable` · addon `org.subalchemy.addon`
+**Data: 07/12/2026** · canal `stable` · addon `org.subalchemy.addon`
 
 ## O que mudou
 
-**v0.1.1 é o hotfix da instalação local.** No v0.1.0 o modal do Stremio
-mostrava `Failed to get addon manifest from https://localhost:7777/...`:
-o addon gerava um deep link `stremio://`, o Stremio o convertia em HTTPS e o
-servidor desktop é HTTP puro — e `localhost` numa TV significa a própria TV.
+**v0.1.2 é a geração de integração com o PC:** o SubAlchemy agora parece um
+app de verdade no Windows, Linux e macOS — e você pode ver o que ele consome.
 
-- **Instalação local sem HTTPS e sem adivinhação.** Em HTTP o servidor devolve
-  URLs de manifesto copiáveis (`http-copy`): nada de `stremio://` onde o
-  Stremio não pode usá-lo.
-- **Duas URLs explícitas.** *URL Desktop* (`http://127.0.0.1:<porta>`, para
-  Stremio no mesmo PC) e *URL LAN/TV* (`http://<ip-privado>:<porta>`, para a
-  TV na rede de casa) — cada uma com botão de copiar.
-- **QR da URL LAN, nunca localhost.** O QR aponta para o endereço que a TV
-  consegue alcançar; se o servidor estiver preso em loopback, a UI avisa
-  (`--lan`) em vez de gerar um QR quebrado.
-- **Deep link só com HTTPS público real.** O fluxo VPS continua emitindo
-  `stremio://<host>/<config>/manifest.json` exatamente como antes — apenas
-  origens HTTPS públicas chegam lá.
-- **Identidade preservada.** Space Grotesk auto-hospedada, camadas escuras
-  `#05060F` / `#0B0E1E` / `#131A33` e o único acento dourado `#F0B429`;
-  nenhum novo direcionamento de design.
+- **Ícone do app em qualquer sistema.** A insígnia da caldeira dourada vira
+  `icon.ico` (Windows), `icon.icns` (macOS) e PNGs 16–512 (Linux), gerados por
+  `scripts/make-icons.ts`. Mesma marca, nenhum segundo logo.
+- **Autostart opcional (padrão OFF).** Um toggle no card *Sistema* da tela de
+  configuração liga/desliga a inicialização junto com o PC. Nada é ativado em
+  silêncio: desligar remove o arquivo de autostart; o default continua sendo
+  não incomodar.
+- **Visibilidade de RAM.** O card *Sistema* mostra o RSS real em MB, medido no
+  momento da consulta (`process.memoryUsage().rss` via `GET /api/system/status`)
+  e conferido contra `ps` — **44,5 MB medidos** (faixa 43,0–44,8; heap 3,3 MB).
+- **Processo `subalchemy` em qualquer sistema.** O nome aparece assim no
+  gerenciador de tarefas (`ps -o comm` e `/proc/<pid>/stat` verificados).
+- **Instalação desktop:** `desktop/install.sh` (Linux), `desktop/install.ps1`
+  (Windows) e `desktop/install-macos.sh` copiam o binário, aplicam o ícone e
+  registram o app; `uninstall` reverte tudo.
+- **Superfície bilingue:** pt-BR por padrão, inglês em `/en` — o card Sistema
+  existe nos dois idiomas, sem chaves cruas de i18n e sem `https://localhost`.
+
+### Identidade
+
+Space Grotesk auto-hospedada, camadas escuras `#05060F` / `#0B0E1E` /
+`#131A33`, um único acento dourado `#F0B429` (hover `#FFC94D`); violeto só
+como atmosfera de fundo; `prefers-reduced-motion` respeitado.
 
 ### Verificação
 
-`bun run typecheck` limpo · `bun test` verde (210+ testes, incluindo
-`tests/install-url.test.ts` com os três modos) · 5/5 binários reconstruídos
-(Bun 1.4.5, cross-target) · `release/verification.json` na versão 0.1.1 com a
-checagem `install-local` rodando no binário compilado.
+`bun run typecheck` limpo · `bun test` verde (250 testes, 1654 expect) ·
+binários dos 5 alvos reconstruídos · manifestos e checksums (5/5) regenerados a
+partir dos artefatos reais · evidência completa em `evidence/system-verify.json`
+e `release/verification.json`.
 
-### English summary
+### Atualização
 
-v0.1.1 fixes local installation. The install modal no longer builds a
-`stremio://` deep link on plain-HTTP desktop servers (Stremio forces those to
-HTTPS, which fails). HTTP origins now return copy-first manifest URLs — a
-Desktop URL (`http://127.0.0.1:<port>`) and a LAN/TV URL (`http://<private-ip>:<port>`)
-plus a QR of the LAN URL (never `localhost`) — while the `stremio://` deep
-link is reserved for real public HTTPS origins, so the VPS flow is unchanged.
-Typecheck clean, 210+ tests green, 5/5 binaries rebuilt.
+Baixe o binário da sua plataforma em
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.2> e confira o
+SHA-256 em `release/checksums.txt`. O addon Stremio não muda: mesma
+manifestação `org.subalchemy.addon`, mesma URL.
 
 ---
 
-# Notas de release — SubAlchemy v0.1.0
+# Release notes — SubAlchemy v0.1.2
 
-**Data alvo: 15/12/2026** · canal `stable` · addon `org.subalchemy.addon`
+**Date: 2026-12-07** · channel `stable` · addon `org.subalchemy.addon`
 
----
+**v0.1.2 is the PC-integration generation** — the app now looks native on
+Windows, Linux and macOS, and you can see what it consumes.
 
-## O que mudou
+- **App icon on any OS.** The gold-rimmed cauldron badge ships as `icon.ico`
+  (Windows), `icon.icns` (macOS) and 16–512 px PNGs (Linux), generated by
+  `scripts/make-icons.ts`. One mark, no second logo.
+- **Opt-in autostart (default OFF).** A toggle in the *System* card of the
+  configure screen turns startup-with-PC on or off. Never silently enabled;
+  disabling removes the autostart file.
+- **RAM visibility.** The *System* card shows real-time RSS in MB
+  (`process.memoryUsage().rss` via `GET /api/system/status`, cross-checked
+  against `ps`) — **measured 44.5 MB** (range 43.0–44.8; heap 3.3 MB).
+- **Process named `subalchemy` on any OS** (verified via `ps -o comm` and
+  `/proc/<pid>/stat`).
+- **Desktop installers:** `desktop/install.sh` (Linux), `desktop/install.ps1`
+  (Windows), `desktop/install-macos.sh` (macOS) — copy the binary, apply the
+  icon, register the app; matching `uninstall` scripts revert everything.
 
-**SubAlchemy v0.1.0 é uma reescrita completa.** O addon agrega legendas de
-cinco fontes — OpenSubtitles, AnimeTosho, SubDL, SubSource e Wyzie — e
-converte VTT/ASS/SSA/ZIP/XZ/GZ em SRT limpo em tempo real, com os cabeçalhos
-seguros para Tizen e Android TV.
+### Verification
 
-- **Matching de qualidade preservado.** Episódio errado é rejeitado em duro,
-  offset do primeiro cue ≤ 180 s, razão de duração 0,45–1,30, escore de
-  episódio dominante, penalidade SDH e 23+ variantes de idioma
-  (pt-br, pt-pt, pob, ptg...). Inglês só entra como fallback quando nenhum
-  idioma pedido existe. A melhor legenda é devolvida **por idioma pedido**
-  (até 3), não uma só.
-- **Bilingue.** `/` e `/configure` em pt-BR (padrão), `/en` e `/en/configure`
-  em inglês, com seletor PT | EN no cabeçalho, `hreflang` alternates
-  (`pt-BR`, `en`, `x-default`) e paridade de 119 chaves de tradução por
-  idioma — uma chave ausente vira erro de compilação, nunca texto cru na tela.
-- **Mesmo binário, três mundos.** Windows, Linux e macOS como servidor local
-  em primeiro plano (sem serviço, sem tray, sem daemon) — a TV e o Stremio
-  usam pela LAN — e deploy em VPS com Docker.
-- **Identidade visual nova.** Observatório cósmico navy/violeta, selo circular
-  dourado #F0B429, caldeirão + chapéu de feiticeiro e a trilha
-  VTT/ASS/SSA → SRT; Space Grotesk auto-hospedada, tema escuro com três
-  camadas de elevação.
-- **Compressão HTTP.** Respostas de texto/JSON (manifest, UI, listas) saem em
-  gzip quando o cliente pede, com `Vary: Accept-Encoding`; o proxy de SRT
-  continua com o gzip pré-comprimido da loja. Nenhuma chave de API aparece
-  no log.
-- **Auditoria limpa.** `bun audit`: 0 vulnerabilidade (72 pacotes) ·
-  typecheck `tsc --noEmit` limpo · 210 testes passando, 0 falhando ·
-  design-review geral 9/10 (piso 8).
+`typecheck` clean · `bun test` green (250 tests, 1654 expects) · all five
+binaries rebuilt · manifest and checksums (5/5) regenerated from the actual
+artifacts · full evidence in `evidence/system-verify.json`.
 
----
+### Updating
 
-## Como instalar no PC
-
-O servidor roda em primeiro plano no seu PC — é você quem liga e desliga.
-
-**Linux / macOS**
-
-```sh
-sh install.sh                      # baixa o binário do GitHub Releases
-subalchemy                         # sobe em http://localhost:7777 e abre o navegador
-```
-
-**Windows (PowerShell)**
-
-```powershell
-.\install.ps1
-subalchemy
-```
-
-**Manual:** baixe o binário da sua plataforma em
-`https://github.com/texugo7badger/subalchemy/releases`, dê permissão de
-execução e rode:
-
-```sh
-./subalchemy --open                      # padrão: abre o navegador
-./subalchemy --local-only --port 4319    # só a máquina local, porta fixa
-./subalchemy --lan                       # expõe para a TV na rede de casa
-```
-
-Flags úteis: `--no-open` (não abre navegador), `--lan` **ou** `--local-only`
-(nunca os dois), `--port <n>`, `--data-dir <pasta>`. Para atualizar, baixe a
-nova versão por cima da antiga e rode de novo — nada de serviço instalado.
-
----
-
-## Como subir na VPS
-
-Requisitos: Docker + Docker Compose no Linux. O deploy é idempotente, com
-health check e rollback.
-
-```sh
-# 1. prepare o ambiente uma vez
-cp .env.production.example .env.production   # preencha as chaves de API
-$EDITOR .env.production
-
-# 2. suba (ou atualize) — health check antes de considerar ok
-./deploy/update-vps.sh                        # puxa a tag atual
-./deploy/update-vps.sh --tag 0.1.0            # tag explícita
-./deploy/update-vps.sh --build                # builda a imagem localmente
-
-# 3. se algo der errado
-./deploy/update-vps.sh --rollback
-```
-
-A imagem publicada é `ghcr.io/texugo7badger/subalchemy:v0.1.0`. O
-`docker-compose.yml` já define o health check, e o `deploy/update-vps.sh`
-espera até 60 s pelo `/healthz` antes de declarar sucesso; sem resposta,
-ele volta para a tag anterior sozinho. Detalhes: `docs/DEPLOY.md` e
-`docs/UPDATE.md`.
-
----
-
-## Como instalar no Stremio
-
-1. Abra o Stremio e vá em **Addons → Community addons → Add addon by URL**.
-2. Cole o endereço do manifesto:
-
-```
-https://subalchemy.7badger.com/manifest.json
-```
-
-3. Instale. Na tela de configuração escolha os idiomas (até 3 serão
-   consultados por pedido) e, se quiser, informe chaves de API opcionais —
-   elas ficam no **seu** servidor, nunca no manifesto público.
-
-Se o addon estiver rodando na sua máquina, use o link de instalação exibido
-na própria página `/configure` apontando para o endereço da sua LAN.
-Payload de submissão ao catálogo: `release/stremio-submission.json`.
-
----
-
-## Data alvo
-
-**15/12/2026** — publicação dos binários, tag `v0.1.0` e submissão do addon
-ao catálogo do Stremio. Runbook de atualização: `docs/UPDATE.md` ·
-changelog completo: `CHANGELOG.md`.
-
----
-
-## English (summary)
-
-**SubAlchemy v0.1.0 — full ground-up rebuild.** Five providers, on-the-fly
-VTT/ASS/SSA/ZIP/XZ/GZ → clean SRT, TV-safe headers, strict matching
-(wrong-episode hard reject, cue offset ≤ 180 s, duration ratio 0.45–1.30,
-episode-score dominance, SDH penalty, 23+ variants), best result **per
-requested language** (up to 3) with English only as fallback.
-
-- **PC:** `sh install.sh` (Linux/macOS) or `install.ps1` (Windows), then run
-  `subalchemy` — a foreground server, no service, no tray.
-- **VPS:** `cp .env.production.example .env.production`, then
-  `./deploy/update-vps.sh` (health-gated, `--rollback` available).
-- **Stremio:** add by URL → `https://subalchemy.7badger.com/manifest.json`.
-- **Bilingual UI:** `/` (pt-BR default) and `/en`, with hreflang alternates.
-
-**Target date: 15/12/2026.** Verification evidence: `release/verification.json`
-(21/21 checks, 210 tests, audit 0 high / 0 critical, design 9/10).
+Grab your platform binary from
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.2> and check its
+SHA-256 against `release/checksums.txt`. The Stremio addon is unchanged.

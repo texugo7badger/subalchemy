@@ -69,6 +69,22 @@ bun run build:desktop      # dist/subalchemy-{linux,darwin,windows}-{x64,arm64}
 
 Instalação sem admin: `desktop/install.sh` (Linux/macOS) e `desktop/install.ps1` (Windows) baixam o binário do GitHub Releases para a pasta do usuário e criam atalho. O app roda em primeiro plano; fechar a janela encerra o servidor (sem segundo plano, sem serviço).
 
+## Ícone e início com o PC
+
+O SubAlchemy usa como ícone o **selo do caldeirão com aro dourado** (a marca — gerado de `public/assets/logo.svg` por `bun run icons` → `desktop/icons/`). Os instaladores aplicam o ícone e expõem um início com o PC **opcional** — padrão **DESLIGADO**, nunca ativado silenciosamente.
+
+| SO | Instalação | O ícone aparece como | Processo |
+| --- | --- | --- | --- |
+| Linux | `sh desktop/install.sh [--autostart]` | entrada de menu `SubAlchemy` (`.desktop` + `icon-256.png`) | `subalchemy` |
+| Windows | `powershell -ExecutionPolicy Bypass -File desktop\install.ps1 [-Autostart] [-DesktopShort]` | atalho no Menu Iniciar (e opcional na Área de Trabalho) com `icon.ico` | `subalchemy.exe` |
+| macOS | `sh install-macos.sh [--autostart]` | `~/Applications/SubAlchemy.app` com `icon.icns` | `subalchemy` |
+
+**Início com o PC (padrão OFF):** `--autostart` / `-Autostart` registra o lançamento no login (Linux `~/.config/autostart/subalchemy.desktop`, Windows `HKCU\…\Run`, macOS LaunchAgent) — `--no-autostart` / `-NoAutostart` remove. O próprio binário é dono dessas entradas (`src/runtime/autostart.ts`); o instalador só passa as flags.
+
+**Memória:** é um processo em primeiro plano, sem daemon. O RSS fica visível onde você já olha — Linux `htop`/`btop` ou `ps -o rss= -C subalchemy`, Windows Task Manager → Detalhes → *Memória* (`Get-Process subalchemy | Select-Object @{n="RSS_MB";e={[math]::Round($_.WorkingSet64/1MB,1)}}`), macOS Activity Monitor → `subalchemy` → Memória. O valor medido é reportado na release, não estimado.
+
+Para desinstalar (remove só caminhos nossos): `sh desktop/uninstall.sh [--purge]`, `powershell -File desktop\uninstall.ps1 [-Purge]`.
+
 ## Instalação local (HTTP)
 
 O servidor local fala HTTP puro de propósito. O botão de deep link `stremio://` só aparece em origem **HTTPS real** (a VPS, com `BASE_URL=https://…`) — o Stremio converte `stremio://` em HTTPS, e o servidor local HTTP não consegue responder a esse fetch. Para instalar local, **copie o URL HTTP do manifest em vez de clicar no deep link**:

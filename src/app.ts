@@ -12,6 +12,7 @@ import { MIME_TYPES } from './config/constants';
 import { GENERATED_ASSETS } from './generated/assets';
 import { createApiServices, registerApiRoutes, type ApiServices } from './routes/api';
 import { registerStremioRoutes } from './routes/index';
+import { registerSystemRoutes } from './routes/system';
 import { registerUiRoutes } from './ui/api';
 import type { Logger } from './logging/logger';
 import type { AppEnv, AppMeta } from './types';
@@ -93,6 +94,10 @@ export function registerRoutes(
 
   // Config/API surface: health, version, providers, test-key, config store.
   registerApiRoutes(app, deps, services);
+
+  // System identity: process name, port, RSS, autostart state. Local-only
+  // read; the existing static-bucket rate limiter still applies.
+  registerSystemRoutes(app, deps);
 
   // UI: bilingual landing + /configure (pt-BR default, /en English) and the
   // install-link endpoint. Locale policy lives in ui/api.ts (sa_lang cookie).

@@ -2,6 +2,38 @@
 
 Datas em formato ISO (AAAA-MM-DD). Estrutura inspirada em Keep a Changelog.
 
+## [0.1.2] - 2026-12-07
+
+Geração de integração com o PC: ícone do app, autostart opcional e visibilidade
+de RAM. Nada aqui é automático — o autostart nasce **desligado** (opt-in).
+
+### Adicionado
+
+- **Ícone do app em qualquer sistema.** `scripts/make-icons.ts` gera
+  `desktop/icons/` (`.ico` para Windows, `.icns` para macOS, PNGs 16–512 para
+  Linux/web) a partir da insígnia da caldeira dourada — a mesma marca, sem um
+  segundo logo.
+- **Instalação desktop:** `desktop/install.sh` (Linux), `desktop/install.ps1`
+  (Windows), `desktop/install-macos.sh` (macOS) + scripts de desinstalação;
+  copiam o binário, aplicam o ícone e registram o app.
+- **Autostart opt-in (padrão OFF).** `POST /api/system/autostart`
+  `{"enabled":true|false}` cria/remove o registro de inicialização
+  (`~/.config/autostart/subalchemy.desktop` no Linux; equivalentes nos outros
+  sistemas). Nunca é ativado silenciosamente; desabilitar remove o arquivo.
+- **Card Sistema na tela de configuração** (pt-BR e `/en`): estado do autostart
+  com toggle, nome do processo, plataforma e **RSS em MB** medido em tempo real
+  (`process.memoryUsage().rss` via `GET /api/system/status`).
+- **Nome de processo `subalchemy`** em qualquer sistema
+  (`src/runtime/processName.ts` — verificado via `ps -o comm` e
+  `/proc/<pid>/stat`).
+
+### Verificado
+
+- `bun run typecheck` limpo · `bun test` verde (250 testes, 1654 expect).
+- RSS medido: **44,5 MB** (amostras 43,0–44,8; cross-check `ps` = 44,8 MB),
+  heap 3,3 MB — evidência em `evidence/system-verify.json`.
+- Autostart: criar/remover em HOME isolado; HOME real intacto; padrão OFF.
+
 ## [0.1.1] - 2026-12-06
 
 Hotfix da instalação local: o modal do Stremio falhava com

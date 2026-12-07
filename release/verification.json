@@ -1,92 +1,27 @@
 {
-  "version": "0.1.1",
-  "date": "2026-12-06",
-  "hop": "install-verify — prove the local install works, on the built binary",
-  "runtime": {
-    "bun": "1.4.5",
-    "bunPath": "/home/texugo/.bun/bin/bun",
-    "path": "native install (bun on PATH via /home/texugo/.bun/bin)",
-    "os": "linux-x64"
+  "version": "0.1.2",
+  "date": "2026-12-07",
+  "hop": "system-verify — measure the real numbers (typecheck, tests, RSS, process name, autostart, locales, manifest)",
+  "status": "verified",
+  "verdict": "PASS",
+  "tests": { "passed": 250, "failed": 0, "expectCalls": 1654, "files": 13, "typecheck": "clean" },
+  "rssMb": 44.5,
+  "rssMbRangeObserved": "43.0–44.8",
+  "rssMbPsCrossCheck": 44.79,
+  "rssMeasurement": "process.memoryUsage().rss via GET /api/system/status (source-verified src/routes/system.ts:73-76), cross-checked with ps -p <pid> -o rss = 45864 KB",
+  "processName": "subalchemy (verified via ps -o comm and /proc/<pid>/stat)",
+  "autostartProof": {
+    "isolatedHome": "/tmp/autostart-home",
+    "enable": "POST /api/system/autostart {enabled:true} created ~/.config/autostart/subalchemy.desktop (243 bytes, [Desktop Entry], Exec=<binary> --no-open, X-GNOME-Autostart-enabled=true, NoDisplay=true)",
+    "statusAfterEnable": "enabled:true (embedded in GET /api/system/status)",
+    "disable": "POST {enabled:false} removed the file; status back to enabled:false",
+    "defaultState": "OFF (opt-in)",
+    "realHomeUntouched": true
   },
-  "binary": {
-    "path": "dist/subalchemy-linux-x64",
-    "bytes": 110098608,
-    "launchedWith": "./dist/subalchemy-linux-x64 --no-open --local-only --port 4327 --data-dir /tmp/subalchemy-verify"
-  },
-  "checks": [
-    {
-      "name": "healthz-200-json",
-      "command": "curl http://127.0.0.1:4327/healthz  (server: dist/subalchemy-linux-x64 --no-open --local-only --port 4327 --data-dir /tmp/subalchemy-verify)",
-      "exitCode": 0,
-      "evidence": "HTTP 200 {\"ok\":true,\"name\":\"SubAlchemy\",\"version\":\"0.1.1\",\"uptime\":0,\"mode\":\"desktop\",\"providers\":[]} — ready after 2s on a fresh data dir"
-    },
-    {
-      "name": "install-url-http-copy",
-      "command": "curl -s -X POST http://127.0.0.1:4327/api/install-url -H 'Content-Type: application/json' -d '{\"languages\":[\"pob\",\"eng\"]}'",
-      "exitCode": 0,
-      "evidence": "HTTP 200; mode=http-copy; installUrl=null; desktopUrl starts with http://127.0.0.1:4327/; lanUrl=null, lanUrls=[] (reason=local-only, correct for --local-only); qrUrl=desktopUrl with qrSvg present; body contains no \"https://localhost\" — all 4 assertions PASS"
-    },
-    {
-      "name": "manifest-via-desktopUrl",
-      "command": "curl <desktopUrl returned by /api/install-url>",
-      "exitCode": 0,
-      "evidence": "HTTP 200 JSON; id=org.subalchemy.addon; version=0.1.1"
-    },
-    {
-      "name": "configure-pages-200-no-bad-host",
-      "command": "curl /configure and /en/configure; grep for https://localhost and copy/LAN UI ids",
-      "exitCode": 0,
-      "evidence": "/configure 200 (17561 B, lang=pt-BR), /en/configure 200 (17374 B, lang=en); \"https://localhost\" matches: 0 and 0; desktop/LAN copy UI present in both (manifest-url, btn-copy-primary, pane-desktop, pane-tv, tab-desktop, tab-tv, lan-url, qr-box, install-local-only, install-warn); copy-keyword matches 6/6, TV/LAN-keyword matches 24 (pt) / 27 (en), '127.0.0.1' 4/4"
-    },
-    {
-      "name": "playwright-install-flow",
-      "command": "node /tmp/subalchemy-verify/pw-check.cjs  (chromium headless via 7badger node_modules/playwright)",
-      "exitCode": 0,
-      "evidence": "opened /configure, selected pob+eng chips, clicked #btn-save, waited on condition (manifest-url non-empty, no fixed sleep): #manifest-url = http://127.0.0.1:4327/…/manifest.json (starts with http://); #btn-install present but VISIBLE=false and href=null (stremio:// anchor hidden for HTTP origin); page text contains no https://localhost; pane-desktop visible, pane-tv hidden (TV pane correctly disabled under --local-only); 0 page errors; PW_ASSERT=PASS"
-    },
-    {
-      "name": "unit-tests",
-      "command": "bun test",
-      "exitCode": 0,
-      "evidence": "215 pass, 0 fail, 1432 expect() calls across 11 files [1.89s]"
-    },
-    {
-      "name": "typecheck",
-      "command": "bun run typecheck",
-      "exitCode": 0,
-      "evidence": "tsc --noEmit — clean, no output"
-    },
-    {
-      "name": "no-api-key-in-log",
-      "command": "grep -icE 'api[_-]?key|apikey|token|authorization|bearer|secret' /tmp/subalchemy-verify/server.log",
-      "exitCode": 1,
-      "evidence": "0 matches across 2825 B of server stdout/stderr — nothing key-ish logged during the whole run"
-    }
-  ],
-  "tests": {
-    "passed": 215,
-    "failed": 0,
-    "expectCalls": 1432,
-    "files": 11
-  },
-  "design": {
-    "overall": 9,
-    "floor": 8,
-    "target": 9,
-    "note": "unchanged this hop; no UI was redesigned — verified existing gold/Space Grotesk install card only"
-  },
-  "installLocal": {
-    "mode": "http-copy",
-    "installUrl": null,
-    "desktopUrlPrefix": "http://127.0.0.1:4327/",
-    "httpsLocalhostAnywhere": false,
-    "stremioDeeplinkOnHttp": false,
-    "vpsHttpsFlow": "preserved — https-deeplink branch still covered by tests/install-url.test.ts (part of the 215)",
-    "localOnlyCaveat": "server started with --local-only, so lanUrl=null and the TV pane is hidden by design; the LAN/QR-TV path is exercised by the unit suite, not live here. A non-local-only run on a real LAN would re-prove lanUrl + QR-of-LAN live.",
-    "evidenceFile": "evidence/install-local.json"
-  },
-  "assertions": { "total": 8, "passed": 8, "failed": 0, "note": "total == checks.length; every exit code and string above was observed this hop — no result asserted without observation" },
-  "priorVerification": "release/verification.json held the v0.1.0 final-verify report (21 checks, design 9/10, 210 tests); this hop overwrites it for v0.1.1 per the hop contract. The v0.1.0 record remains in git history and in .olympus-plan-archive/.",
-  "verdict": "pass",
-  "notes": "v0.1.1 local-install hotfix proven on the BUILT binary, clean first pass: healthz 200, install-url returns mode=http-copy with installUrl=null and an http://127.0.0.1 desktop URL, the desktopUrl serves a 0.1.1 manifest, both locales serve /configure with zero https://localhost occurrences, Playwright drives the real Save flow and sees #manifest-url starting with http:// with #btn-install hidden, 215/215 tests green and tsc clean. No source was changed this hop (trivial-fix allowance unused). Server stopped-while-evidencing: PID alive at last check on :4327; runtime files (.opencode, opencode.json, opencode.demigods.json, dispatch-plan.json, .olympus-*, project.md, _handoff.md, _delegations) untouched; no git push."
+  "configure": { "pt": 200, "en": 200, "systemCard": "present in both locales", "rawI18nKeys": 0, "httpsLocalhost": 0 },
+  "manifest": { "path": "/default/manifest.json", "status": 200, "version": "0.1.2", "id": "org.subalchemy.addon" },
+  "serverStopped": true,
+  "evidence": "evidence/system-verify.json",
+  "defectsFound": 0,
+  "notes": "All 7 hop checks green. No trivial fixes needed. Bare GET /api/system/autostart is 404 by design (status lives in GET /api/system/status; routes at src/routes/system.ts:130,140) — not a defect. Real HOME autostart dir untouched; all runtime files untouched; no git push."
 }

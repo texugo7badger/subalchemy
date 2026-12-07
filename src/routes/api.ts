@@ -17,6 +17,7 @@ import { sanitizeConfig } from '../config/configCodec';
 import { createDefaultProviders } from '../providers';
 import { safeFetch } from '../security/ssrf';
 import { UserConfigStore, isValidUid, newUid } from '../store/userConfigStore';
+import { sampleProcess } from './system';
 import type { AppEnv, UserConfig } from '../types';
 
 export const UID_COOKIE = 'sa_uid';
@@ -181,12 +182,17 @@ export function registerApiRoutes(
   const { env, meta, logger } = deps;
 
   app.get('/healthz', (c) => {
+    const sample = sampleProcess();
     c.header('Cache-Control', 'no-store');
     return c.json({
       ok: true,
       name: APP_NAME,
       version: VERSION,
       uptime: Math.floor((Date.now() - meta.startedAt) / 1000),
+      // Process facts: the same sample /api/system/status reports, so a
+      // monitor can watch memory without a second endpoint.
+      uptimeSec: sample.uptimeSec,
+      rssMb: sample.rssMb,
       mode: env.mode,
       // Kept for the public health contract: health is not a provider probe.
       providers: [],

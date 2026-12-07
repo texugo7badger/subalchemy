@@ -2,7 +2,9 @@
  * /configure and /en/configure pages — bilingual.
  *
  * Left column: language priority chips (max 3) + API-key accordions with a
- * live "Test" button hitting POST /api/test-key + advanced toggles.
+ * live "Test" button hitting POST /api/test-key + advanced toggles + the
+ * System card (RAM badge, process identity, opt-in autostart switch fed by
+ * /api/system/status and POST /api/system/autostart).
  * Right column: sticky install card — segmented Desktop/TV tabs with HTTP
  * manifest URLs (copy-first, server QR of the LAN URL) and the gold
  * "Install in Stremio" CTA only for public HTTPS origins (stremio:// deep link).
@@ -12,9 +14,10 @@
  */
 
 import { brandBadge, icon, pageShell } from './components';
-import { LANGUAGES_UI } from './tokens';
+import { esc, LANGUAGES_UI } from './tokens';
 import { langSwitcher } from './landing';
 import { t, languageLabel, type Locale, DEFAULT_LOCALE } from './i18n';
+import { PROCESS_NAME, VERSION } from '../config/constants';
 
 const KEYS = ['subdl', 'subsource', 'wyzie', 'opensubtitles'] as const;
 const KEY_LABELS: Record<(typeof KEYS)[number], string> = {
@@ -73,6 +76,40 @@ function advancedToggles(tr: TFn): string {
 <label for="allow-legacy">${tr('cfg.adv.label')}</label>
 </div>
 <p class="muted">${tr('cfg.adv.note')}</p>
+</section>`;
+}
+
+/**
+ * System card: what the process IS right now — RSS badge, uptime, identity —
+ * plus the opt-in autostart switch. Server renders honest placeholders ("—"
+ * for values it cannot know at render time); app.js fills them from
+ * GET /api/system/status and posts the switch to POST /api/system/autostart.
+ * Rendered after advancedToggles in the left column, styled like the
+ * install card (same surface elevation, gold hairline, no new accent).
+ */
+function systemCard(tr: TFn, port: number): string {
+  return `<section class="card system-card" id="system-card" aria-labelledby="sys-h">
+<h2 id="sys-h"><span class="sys-ring" aria-hidden="true"></span>${tr('cfg.sys.h2')}</h2>
+<p class="muted sys-lead">${tr('cfg.sys.lead')}</p>
+<p class="ram-badge" id="sys-ram-badge">
+<span class="ram-pulse" aria-hidden="true"></span><span class="ram-num" id="sys-rss">—</span>
+<span class="ram-unit">${tr('cfg.sys.ramUnit')}</span>
+</p>
+<dl class="sys-facts">
+<div class="sys-fact"><dt>${tr('cfg.sys.uptime')}</dt><dd id="sys-uptime">—</dd></div>
+<div class="sys-fact"><dt>${tr('cfg.sys.process')}</dt><dd id="sys-proc">${esc(PROCESS_NAME)}</dd></div>
+<div class="sys-fact"><dt>${tr('cfg.sys.port')}</dt><dd id="sys-port">${port}</dd></div>
+<div class="sys-fact"><dt>${tr('cfg.sys.mode')}</dt><dd id="sys-mode">—</dd></div>
+<div class="sys-fact"><dt>${tr('cfg.sys.version')}</dt><dd id="sys-version">v${esc(VERSION)}</dd></div>
+</dl>
+<div class="sys-autostart">
+<div class="toggle-row">
+<input id="allow-autostart" type="checkbox" role="switch" data-autostart aria-checked="false">
+<label for="allow-autostart">${tr('cfg.sys.autostartLabel')}</label>
+</div>
+<p class="muted sys-autostart-note" id="sys-autostart-note">${tr('cfg.sys.autostartNote')}</p>
+</div>
+<p id="sys-live" class="sys-live" role="status" aria-live="polite"></p>
 </section>`;
 }
 
@@ -138,6 +175,7 @@ function installCard(tr: TFn, port: number): string {
 export function renderConfigure(locale: Locale = DEFAULT_LOCALE, baseUrl = 'https://subalchemy.local'): string {
   const tr: TFn = (key, vars) => t(locale, key, vars);
   const enPrefix = locale === 'en' ? '/en' : '';
+  const port = baseUrlPort(baseUrl);
   const body = `
 <a class="skip-link" href="#conteudo">${tr('skip.toContent')}</a>
 <header class="site-header">
@@ -159,9 +197,10 @@ export function renderConfigure(locale: Locale = DEFAULT_LOCALE, baseUrl = 'http
 ${languagePicker(locale, tr)}
 ${keyAccordions(tr)}
 ${advancedToggles(tr)}
+${systemCard(tr, port)}
 </div>
 <div class="configure-right">
-${installCard(tr, baseUrlPort(baseUrl))}
+${installCard(tr, port)}
 </div>
 </div>
 </main>

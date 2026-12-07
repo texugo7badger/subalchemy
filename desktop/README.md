@@ -6,27 +6,47 @@ inicia, ele roda; Ctrl+C encerra.
 
 ## Arquivos
 
-| Arquivo          | Plataforma        | Destino                                  |
-| ---------------- | ----------------- | ---------------------------------------- |
-| `install.sh`     | Linux e macOS     | `~/.local/bin/subalchemy` + atalho `.desktop` |
-| `install.ps1`    | Windows           | `%LOCALAPPDATA%\SubAlchemy\subalchemy.exe` + atalho no Menu Iniciar |
-| `uninstall.sh`   | Linux e macOS     | remove binário e atalho; `--purge` apaga dados |
+| Arquivo            | Plataforma        | Destino                                                         |
+| ------------------ | ----------------- | --------------------------------------------------------------- |
+| `install.sh`       | Linux             | `~/.local/bin/subalchemy` + entrada `.desktop` + `icon-256.png`  |
+| `install.ps1`      | Windows           | `%LOCALAPPDATA%\Programs\SubAlchemy\subalchemy.exe` + atalho com `icon.ico` |
+| `install-macos.sh` | macOS             | `~/Applications/SubAlchemy.app` (`icon.icns`) + LaunchAgent      |
+| `uninstall.sh`     | Linux e macOS     | remove binário, entrada, ícone e autostart; `--purge` apaga dados |
+| `uninstall.ps1`    | Windows           | remove atalho, pasta do programa e valor de autostart; `-Purge`   |
+| `icons/icon.ico`   | Windows           | contêiner ICO (16/32/48/64/256) — `bun run icons`                |
+| `icons/icon.icns`  | macOS             | contêiner ICNS (ic07…ic12) — `bun run icons`                      |
 
 ## Uso
 
-Linux / macOS:
+Linux:
 
 ```sh
-sh desktop/install.sh                          # última release
-sh desktop/install.sh v0.1.0                    # versão fixada (tag)
+sh desktop/install.sh                          # última release, autostart OFF
+sh desktop/install.sh --autostart              # também registra início com o PC
 sh desktop/uninstall.sh                        # remover (preserva dados)
+sh desktop/uninstall.sh --purge                # apaga dados também
+```
+
+macOS (bundle `.app` com o ícone):
+
+```sh
+sh desktop/install-macos.sh                    # autostart OFF
+sh desktop/install-macos.sh --autostart
+sh desktop/uninstall.sh --macos
 ```
 
 Windows (PowerShell):
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File desktop\install.ps1
+powershell -ExecutionPolicy Bypass -File desktop\install.ps1 -Autostart
+powershell -ExecutionPolicy Bypass -File desktop\install.ps1 -DesktopShort
+powershell -ExecutionPolicy Bypass -File desktop\uninstall.ps1
 ```
+
+Ícone: `bun run icons` regenera `icons/` a partir de
+`public/assets/logo.svg` (o selo do caldeirão — sem segunda marca). É
+determinístico e idempotente: rodar de novo produz os mesmos bytes.
 
 Os binários vêm das GitHub Releases de `texugo7badger/subalchemy`, gerados
 por `.github/workflows/release.yml` a partir de `scripts/build-desktop.ts` e

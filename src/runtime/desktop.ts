@@ -13,6 +13,7 @@ import { loadEnv, type EnvOverrides } from '../config/env';
 import { createLogger } from '../logging/logger';
 import { createApp } from '../server';
 import type { AppEnv, AppMeta, RuntimeMode } from '../types';
+import { disable as disableAutostart, enable as enableAutostart, status as autostartStatus } from './autostart';
 import { resolveLan } from './lan';
 import { openBrowser } from './openBrowser';
 import { acquireLock, releaseLock, writeLock, type Lock } from './singleInstance';
@@ -27,6 +28,10 @@ interface CliOptions {
   noOpen: boolean;
   server: boolean;
   dataDir?: string;
+  autostart: boolean;
+  noAutostart: boolean;
+  autostartStatus: boolean;
+  installPath?: string;
 }
 
 const GOLD = '\x1b[38;2;240;180;41m';
@@ -51,6 +56,10 @@ export function usage(): string {
     '  --no-open         Não abre o navegador automaticamente',
     '  --server          Modo servidor (VPS/Docker): sem navegador, OS legado off',
     '  --data-dir <dir>  Diretório de dados (config, lock, cache)',
+    '  --autostart       Ativa iniciar com o PC (opt-in, desligado por padrão) e sai',
+    '  --no-autostart    Desativa iniciar com o PC e sai',
+    '  --autostart-status  Mostra o estado do autostart em JSON e sai',
+    '  --install-path <caminho>  Binário instalado (para autostart fora do pacote)',
     '  --version         Mostra a versão e sai',
     '  --help            Mostra esta ajuda e sai',
     '',
@@ -67,6 +76,9 @@ export function parseArgs(argv: string[]): CliOptions {
     localOnly: false,
     noOpen: false,
     server: false,
+    autostart: false,
+    noAutostart: false,
+    autostartStatus: false,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -92,6 +104,21 @@ export function parseArgs(argv: string[]): CliOptions {
       case '--server':
         opts.server = true;
         break;
+      case '--autostart':
+        opts.autostart = true;
+        break;
+      case '--no-autostart':
+        opts.noAutostart = true;
+        break;
+      case '--autostart-status':
+        opts.autostartStatus = true;
+        break;
+      case '--install-path': {
+        const raw = argv[++i];
+        if (!raw) throw new Error('--install-path exige um caminho');
+        opts.installPath = raw;
+        break;
+      }
       case '--port': {
         const raw = argv[++i];
         const parsed = Number(raw);
@@ -119,6 +146,10 @@ export function parseArgs(argv: string[]): CliOptions {
   }
 
   if (opts.lan && opts.localOnly) throw new Error('Use --lan ou --local-only, não ambos.');
+  const autostartModes = [opts.autostart, opts.noAutostart, opts.autostartStatus].filter(Boolean).length;
+  if (autostartModes > 1) {
+    throw new Error('Use apenas um de --autostart, --no-autostart, --autostart-status.');
+  }
   return opts;
 }
 
@@ -214,6 +245,25 @@ export async function runCli(argv: string[]): Promise<void> {
   }
   if (cli.version) {
     process.stdout.write(`${APP_NAME} ${VERSION}\n`);
+    return;
+  }
+
+  // Start-with-PC commands run without binding a port or touching the lock.
+  // Contract: print JSON and exit 0. A dev-mode refusal is visible in the
+  // payload (supported:false, reason:dev-mode) plus a hint on stderr.
+  if (cli.autostart || cli.noAutostart || cli.autostartStatus) {
+    const result = cli.autostart
+      ? enableAutostart(cli.installPath)
+      : cli.noAutostart
+        ? disableAutostart(cli.installPath)
+        : autostartStatus(cli.installPath);
+    process.stdout.write(`${JSON.stringify(result)}\n`);
+    if (!result.supported) {
+      process.stderr.write(
+        `Autostart indisponível (${result.reason ?? 'desconhecido'}). ` +
+          'Execute o binário instalado ou passe --install-path <binário>.\n',
+      );
+    }
     return;
   }
 

@@ -168,6 +168,17 @@ const ptBR = {
   'cfg.adv.label': 'Permitir correspondência legada',
   'cfg.adv.note':
     'Aceita candidatos fora dos critérios rígidos de episódio/tempo quando nada melhor é encontrado. Por padrão está desligado: um episódio errado é rejeitado de vez.',
+  'cfg.sys.h2': 'Sistema',
+  'cfg.sys.lead': 'Tudo o que o addon ocupa no seu PC, medido em tempo real.',
+  'cfg.sys.ramUnit': 'MB de RAM',
+  'cfg.sys.uptime': 'Ativo há',
+  'cfg.sys.process': 'Processo',
+  'cfg.sys.port': 'Porta',
+  'cfg.sys.mode': 'Modo',
+  'cfg.sys.version': 'Versão',
+  'cfg.sys.autostartLabel': 'Iniciar junto com o PC',
+  'cfg.sys.autostartNote':
+    'Desligado por padrão: nada sobe sozinho sem a sua escolha. Ao ativar, o SubAlchemy inicia quando o PC liga.',
   'cfg.install.h2': 'Instalar no Stremio',
   'cfg.install.step1': 'Salve a configuração — o link do manifesto é gerado com criptografia.',
   'cfg.install.step2': 'Cole a URL no Stremio (Addons → Adicionar addon) ou escaneie o QR na aba TV.',
@@ -214,6 +225,15 @@ const ptBR = {
   'client.saveEmpty': 'Escolha pelo menos um idioma',
   'client.saveError': 'Erro ao gerar o link — o servidor respondeu mal.',
   'client.copyStatus': 'URL copiada — cole no Stremio (Addons → Adicionar addon).',
+  'client.sysSaving': 'Salvando…',
+  'client.sysAutostartOn': 'Autostart ativado — o SubAlchemy sobe junto com o PC.',
+  'client.sysAutostartOff': 'Autostart desativado — ele só sobe quando você abrir.',
+  'client.sysAutostartError': 'Não foi possível salvar o autostart.',
+  'client.sysStatusFail': 'Status do sistema indisponível.',
+  'client.sysReasonDevMode':
+    'Indisponível no modo dev: execute o binário instalado para gerenciar o autostart.',
+  'client.sysReasonUnknown': 'Autostart não suportado neste sistema.',
+  'client.sysReasonWriteFailed': 'Não foi possível gravar o autostart — verifique sua pasta de usuário.',
 } as const;
 
 export type CopyKey = keyof typeof ptBR;
@@ -356,6 +376,17 @@ const en: Record<CopyKey, string> = {
   'cfg.adv.label': 'Allow legacy matching',
   'cfg.adv.note':
     'Accepts candidates outside the strict episode/timing criteria when nothing better is found. Off by default: a wrong episode is rejected outright.',
+  'cfg.sys.h2': 'System',
+  'cfg.sys.lead': 'Everything the addon occupies on your PC, measured live.',
+  'cfg.sys.ramUnit': 'MB of RAM',
+  'cfg.sys.uptime': 'Uptime',
+  'cfg.sys.process': 'Process',
+  'cfg.sys.port': 'Port',
+  'cfg.sys.mode': 'Mode',
+  'cfg.sys.version': 'Version',
+  'cfg.sys.autostartLabel': 'Start with the PC',
+  'cfg.sys.autostartNote':
+    'Off by default: nothing starts on its own without your choice. When enabled, SubAlchemy starts when the PC boots.',
   'cfg.install.h2': 'Install in Stremio',
   'cfg.install.step1': 'Save the configuration — the manifest link is generated with encryption.',
   'cfg.install.step2': 'Paste the URL into Stremio (Addons → Add addon) or scan the QR in the TV tab.',
@@ -402,6 +433,14 @@ const en: Record<CopyKey, string> = {
   'client.saveEmpty': 'Choose at least one language',
   'client.saveError': 'Could not generate the link — the server responded badly.',
   'client.copyStatus': 'URL copied — paste it into Stremio (Addons → Add addon).',
+  'client.sysSaving': 'Saving…',
+  'client.sysAutostartOn': 'Autostart enabled — SubAlchemy starts with the PC.',
+  'client.sysAutostartOff': 'Autostart disabled — it only runs when you open it.',
+  'client.sysAutostartError': 'Could not save the autostart state.',
+  'client.sysStatusFail': 'System status unavailable.',
+  'client.sysReasonDevMode': 'Unavailable in dev mode: run the installed binary to manage autostart.',
+  'client.sysReasonUnknown': 'Autostart is not supported on this system.',
+  'client.sysReasonWriteFailed': 'Could not write the autostart entry — check your user folder.',
 };
 
 export const dictionaries: Record<Locale, Record<CopyKey, string>> = {
@@ -460,5 +499,13 @@ export function clientBundle(locale: Locale): Record<string, string> {
     saveEmpty: t(locale, 'client.saveEmpty'),
     saveError: t(locale, 'client.saveError'),
     copyStatus: t(locale, 'client.copyStatus'),
+    sysSaving: t(locale, 'client.sysSaving'),
+    sysAutostartOn: t(locale, 'client.sysAutostartOn'),
+    sysAutostartOff: t(locale, 'client.sysAutostartOff'),
+    sysAutostartError: t(locale, 'client.sysAutostartError'),
+    sysStatusFail: t(locale, 'client.sysStatusFail'),
+    sysReasonDevMode: t(locale, 'client.sysReasonDevMode'),
+    sysReasonUnknown: t(locale, 'client.sysReasonUnknown'),
+    sysReasonWriteFailed: t(locale, 'client.sysReasonWriteFailed'),
   };
 }

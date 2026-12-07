@@ -56,6 +56,66 @@ Verifique a integridade com o checksum da release:
 sha256sum -c checksums.txt
 ```
 
+## Ícone e início com o PC
+
+O ícone do SubAlchemy é o **selo do caldeirão com aro dourado** — a mesma
+marca do site, gerada de `public/assets/logo.svg` por `bun run icons` e
+gravada em `desktop/icons/` (`icon-16.png` … `icon-512.png`, `icon.ico`,
+`icon.icns`). Os instaladores aplicam esse ícone e oferecem **início com o
+PC opcional — padrão DESLIGADO**, nunca ativado por conta própria.
+
+| SO | Instalação | Ícone | Processo |
+| --- | --- | --- | --- |
+| Linux | `sh desktop/install.sh [--autostart]` | `~/.local/share/subalchemy/icon-256.png` + entrada `~/.local/share/applications/subalchemy.desktop` (`Name=SubAlchemy`, `Exec=subalchemy --no-open`, `Terminal=true`) | `subalchemy` |
+| Windows | `desktop\install.ps1 [-Autostart] [-DesktopShort]` | atalho no Menu Iniciar com `IconLocation=…\icon.ico` em `%LOCALAPPDATA%\Programs\SubAlchemy\` | `subalchemy.exe` |
+| macOS | `sh desktop/install-macos.sh [--autostart]` | `~/Applications/SubAlchemy.app` (`CFBundleIconFile=icon`, `Contents/Resources/icon.icns`) | `subalchemy` |
+
+Em todos os SO o binário é instalado **com o nome `subalchemy`** — é isso
+que faz o processo aparecer assim no `htop`, no Gerenciador de Tarefas e no
+Activity Monitor.
+
+### Início com o PC (opt-in, padrão OFF)
+
+```sh
+sh desktop/install.sh --autostart        # Linux: registra o autostart
+sh desktop/install.sh --no-autostart     # remove (padrão)
+sh desktop/install-macos.sh --autostart  # macOS
+```
+
+```powershell
+desktop\install.ps1 -Autostart           # Windows: HKCU\...\Run "SubAlchemy"
+desktop\install.ps1 -NoAutostart         # remove (padrão)
+```
+
+As entradas são escritas pelo **próprio binário** (`src/runtime/autostart.ts`),
+que é dono delas:
+
+- Linux: `~/.config/autostart/subalchemy.desktop` (respeita `XDG_CONFIG_HOME`)
+- Windows: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` → valor
+  `SubAlchemy` (HKCU, **nunca** HKLM — sem administrador)
+- macOS: `~/Library/LaunchAgents/com.texugo7badger.subalchemy.plist`
+
+Todas são idempotentes e só tocam a entrada do SubAlchemy. Desinstalar remove
+também a entrada de autostart (e, com `--macos`, o bundle `.app`).
+
+### Quanto de RAM ele usa?
+
+O SubAlchemy é um processo em primeiro plano, sem daemon e sem serviço — a
+memória (RSS) fica visível em:
+
+- **Linux:** `htop`/`btop` → proc `subalchemy`, ou `ps -o rss= -C subalchemy`
+  (kB). No menu instalado, `Terminal=true` mostra o banner com a URL.
+- **Windows:** Gerenciador de Tarefas → Detalhes → `subalchemy.exe` → coluna
+  *Memória*, ou PowerShell:
+
+  ```powershell
+  Get-Process subalchemy | Select-Object Name, @{n="RSS_MB";e={[math]::Round($_.WorkingSet64/1MB,1)}}
+  ```
+
+- **macOS:** Activity Monitor → `subalchemy` → Memory.
+
+O número medido é reportado junto da release — não há valor estimado aqui.
+
 ## LAN / TV (Stremio)
 
 1. PC e TV na **mesma rede** (mesma Wi-Fi ou cabo).

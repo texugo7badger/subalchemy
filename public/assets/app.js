@@ -342,6 +342,109 @@
     } catch { /* first visit — nothing to restore */ }
   }
 
+  /* ---------- Configure: System card (status + opt-in autostart) ---------- */
+  function fmtUptime(sec) {
+    const s = Math.max(0, Math.floor(Number(sec) || 0));
+    const h = Math.floor(s / 3600);
+    const m = Math.floor((s % 3600) / 60);
+    return h > 0 ? `${h}h ${m}m` : m > 0 ? `${m}m` : '<1m';
+  }
+
+  function initSystemCard() {
+    const card = $('#system-card');
+    if (!card) return;
+    const rss = $('#sys-rss');
+    const uptime = $('#sys-uptime');
+    const proc = $('#sys-proc');
+    const port = $('#sys-port');
+    const mode = $('#sys-mode');
+    const version = $('#sys-version');
+    const sw = $('#allow-autostart');
+    const note = $('#sys-autostart-note');
+    const live = $('#sys-live');
+    const noteDefault = note ? note.textContent : '';
+    let inFlight = false;
+    let timer = 0;
+
+    const setLive = (msg) => {
+      if (!live) return;
+      live.textContent = msg;
+      setTimeout(() => { if (live.textContent === msg) live.textContent = ''; }, 6000);
+    };
+
+    const setUnsupported = (reason) => {
+      if (!sw) return;
+      sw.disabled = true;
+      sw.checked = false;
+      sw.setAttribute('aria-checked', 'false');
+      const map = {
+        'dev-mode': I18N.sysReasonDevMode,
+        'write-failed': I18N.sysReasonWriteFailed,
+        'unknown-platform': I18N.sysReasonUnknown,
+      };
+      if (note) note.textContent = map[reason] ?? (I18N.sysReasonUnknown ?? '');
+    };
+
+    async function refresh() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        const res = await fetch('/api/system/status', { headers: { Accept: 'application/json' } });
+        if (!res.ok) throw new Error('status ' + res.status);
+        const s = await res.json();
+        if (rss) rss.textContent = String(Math.round(Number(s.rssMb) || 0));
+        if (uptime) uptime.textContent = fmtUptime(s.uptimeSec);
+        if (proc && typeof s.processName === 'string' && s.processName) proc.textContent = s.processName;
+        if (port && Number.isInteger(s.port)) port.textContent = String(s.port);
+        if (mode && typeof s.mode === 'string' && s.mode) mode.textContent = s.mode;
+        if (version && typeof s.version === 'string' && s.version) version.textContent = 'v' + s.version;
+        if (sw && s.autostart) {
+          if (s.autostart.supported === true) {
+            sw.disabled = false;
+            sw.checked = s.autostart.enabled === true;
+            sw.setAttribute('aria-checked', String(sw.checked));
+            if (note) note.textContent = noteDefault;
+          } else setUnsupported(s.autostart.reason);
+        }
+      } catch {
+        // Failure leaves the em-dashes in place — never a crash, never a raw key.
+        setLive(I18N.sysStatusFail ?? '');
+      } finally { inFlight = false; }
+    }
+
+    // Refresh every 30s only while the tab is visible; pause when hidden.
+    const start = () => { if (!timer) timer = setInterval(refresh, 30000); };
+    const stop = () => { if (timer) { clearInterval(timer); timer = 0; } };
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) stop();
+      else { refresh(); start(); }
+    });
+
+    sw?.addEventListener('change', async () => {
+      if (sw.disabled) return;
+      const enabled = sw.checked;
+      sw.disabled = true;
+      sw.setAttribute('aria-checked', String(enabled));
+      setLive(I18N.sysSaving ?? '');
+      try {
+        const res = await fetch('/api/system/autostart', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ enabled }),
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.error) throw new Error(data.error || 'http ' + res.status);
+        setLive(enabled ? (I18N.sysAutostartOn ?? '') : (I18N.sysAutostartOff ?? ''));
+      } catch {
+        // Revert to the real server state — never fake success.
+        setLive(I18N.sysAutostartError ?? '');
+      } finally { refresh(); }
+    });
+
+    refresh();
+    start();
+  }
+
   /* ---------- Boot ---------- */
   attachCopyButtons();
   initTabs();
@@ -353,5 +456,6 @@
     initKeyTests(state);
     const installTabs = initInstallTabs();
     initSave(state, installTabs);
+    initSystemCard();
   }
 })();

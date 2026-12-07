@@ -82,6 +82,22 @@ Data lives under `~/.local/share/subalchemy` (Linux), `~/Library/Application Sup
 
 The addon id is `org.subalchemy.addon`; existing installs keep working, and the `stremioAddonsConfig` signature is preserved for the catalog.
 
+## Icon and start with the PC
+
+SubAlchemy ships the **gold-rimmed cauldron badge** as its app icon on every OS, generated from `public/assets/logo.svg` by `bun run icons` (→ `desktop/icons/`). Installers wire it up and expose an **opt-in** autostart — default **OFF**, never silently enabled.
+
+| OS | Install | Icon shows up as | Process name |
+| --- | --- | --- | --- |
+| Linux | `sh desktop/install.sh [--autostart]` | menu entry `SubAlchemy` (`.desktop` + `icon-256.png`) | `subalchemy` |
+| Windows | `powershell -ExecutionPolicy Bypass -File desktop\install.ps1 [-Autostart] [-DesktopShort]` | Start Menu (and optional Desktop) shortcut with `icon.ico` | `subalchemy.exe` |
+| macOS | `sh desktop/install-macos.sh [--autostart]` | `~/Applications/SubAlchemy.app` with `icon.icns` | `subalchemy` |
+
+**Autostart (default OFF):** `--autostart` / `-Autostart` registers start-with-PC (Linux `~/.config/autostart/subalchemy.desktop`, Windows `HKCU\…\Run`, macOS LaunchAgent) — `--no-autostart` / `-NoAutostart` removes it. The binary owns those entries (`src/runtime/autostart.ts`), so the installer only passes flags.
+
+**Memory:** the server is a foreground process with no daemon. Check the RSS where you already look — Linux `htop`/`btop` or `ps -o rss= -C subalchemy`, Windows Task Manager → Details → *Memory* (`Get-Process subalchemy | Select-Object @{n="RSS_MB";e={[math]::Round($_.WorkingSet64/1MB,1)}}`), macOS Activity Monitor → `subalchemy` → Memory. The measured value is reported at release time, not guessed.
+
+Uninstall removes only our own paths: `sh desktop/uninstall.sh [--purge]`, `powershell -File desktop\uninstall.ps1 [-Purge]`.
+
 ## Local install (HTTP)
 
 The local server speaks plain HTTP on purpose. The **stremio:// deep link is only offered for real HTTPS origins** (the VPS, with `BASE_URL=https://…`) — Stremio upgrades `stremio://` to HTTPS, and a plain-HTTP local server cannot answer that fetch. For a local install, **copy the HTTP manifest URL instead of clicking the deep link**:

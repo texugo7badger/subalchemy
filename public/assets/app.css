@@ -333,6 +333,66 @@ pre[data-copyable] code { color: var(--text); font-weight: 500; }
   .install-tab { font-size: var(--text-xs); }
 }
 
+/* ---------- System card (Sistema / System) ---------- */
+.system-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-card);
+  position: relative;
+  transition: border-color 0.2s ease;
+}
+.system-card::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold-glow) 30%, var(--accent) 50%, var(--gold-glow) 70%, transparent);
+  opacity: 0.55; border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  pointer-events: none;
+}
+.system-card:hover { border-color: color-mix(in srgb, var(--accent) 45%, var(--line)); }
+.system-card h2 { display: flex; align-items: center; gap: 0.55rem; font-size: var(--text-lg); }
+.sys-ring {
+  flex: none; width: 1rem; height: 1rem; border-radius: 50%;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 12px var(--gold-glow), inset 0 0 5px var(--gold-glow);
+}
+.sys-lead { font-size: var(--text-sm); margin-bottom: 1.1rem; }
+
+/* The distinctive detail: a gold RAM badge — hairline ring + soft glow. */
+.ram-badge {
+  display: inline-flex; align-items: baseline; gap: 0.5rem;
+  padding: 0.55rem 1.15rem; border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 8%, var(--elevated));
+  box-shadow: 0 0 22px var(--gold-glow), inset 0 0 0 1px rgba(240, 180, 41, 0.12);
+  margin: 0 0 1.1rem;
+}
+.ram-pulse {
+  align-self: center; width: 0.5rem; height: 0.5rem; border-radius: 50%;
+  background: var(--accent); box-shadow: 0 0 10px var(--gold-glow);
+  animation: ram-pulse 2.4s ease-in-out infinite;
+}
+@keyframes ram-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
+.ram-num { font-size: 1.55rem; font-weight: 700; line-height: 1; color: var(--accent-strong); text-shadow: 0 0 18px var(--gold-glow); font-variant-numeric: tabular-nums; }
+.ram-unit { font-size: var(--text-sm); font-weight: 600; color: var(--muted); }
+
+.sys-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: 0.6rem; margin: 0 0 1.2rem; }
+.sys-fact {
+  background: var(--elevated); border: 1px solid var(--line);
+  border-radius: 10px; padding: 0.55rem 0.75rem;
+}
+.sys-fact dt {
+  font-size: var(--text-xs); color: var(--muted);
+  text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600;
+}
+.sys-fact dd { margin: 0.15rem 0 0; font-weight: 600; font-size: var(--text-sm); overflow-wrap: break-word; }
+
+.sys-autostart { border-top: 1px solid var(--line); padding-top: 1rem; }
+.sys-autostart .toggle-row { margin-bottom: 0.4rem; }
+.sys-autostart-note { font-size: var(--text-xs); margin: 0; }
+.sys-live { font-size: var(--text-sm); color: var(--accent-strong); min-height: 1.3em; margin: 0.7rem 0 0; }
+.sys-live:empty { margin: 0; min-height: 0; }
+[role="switch"]:disabled { opacity: 0.45; cursor: not-allowed; }
+
 /* ---------- Footer ---------- */
 .site-footer { border-top: 1px solid var(--line); background: var(--surface); margin-top: var(--sp-section); }
 .footer-row { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 1rem; padding-block: 1.6rem; color: var(--muted); font-size: var(--text-sm); }

@@ -1,6 +1,6 @@
 {
-  "version": "0.1.1",
-  "releasedAt": "2026-12-07T02:16:17.631Z",
+  "version": "0.1.2",
+  "releasedAt": "2026-12-07T04:18:46.856Z",
   "channel": "stable",
   "addonId": "org.subalchemy.addon",
   "manifestUrl": "https://subalchemy.7badger.com/manifest.json",
@@ -9,41 +9,41 @@
       "os": "linux",
       "arch": "x64",
       "file": "subalchemy-linux-x64",
-      "sha256": "6432bafa72ba396900cf5002a9e95c320ed3ea7f641478dec9db81523e1abb70",
-      "bytes": 110098608
+      "sha256": "aa7b3e1a669d6d378bb54c09d166791d5a90e3e0a15001fba2939149b53bde76",
+      "bytes": 110119088
     },
     {
       "os": "linux",
       "arch": "arm64",
       "file": "subalchemy-linux-arm64",
-      "sha256": "c67447338f9e335fec871c70d21e0a14b929f3cde0566efaf28d171b0643a883",
+      "sha256": "dc97b415ebb0b9f2ee25a5ab5d93c47cb75945477c6c227b11263f4808fae6d9",
       "bytes": 110152696
     },
     {
       "os": "darwin",
       "arch": "x64",
       "file": "subalchemy-darwin-x64",
-      "sha256": "5b6c3a1206875b9c5453fba91d67eeaf7b0ab82410eb2859a04ff6665a914053",
-      "bytes": 99135792
+      "sha256": "e02e7879cf557b558f1c196e4770d9d069e6a738f92e5b5525430259e28934da",
+      "bytes": 99152176
     },
     {
       "os": "darwin",
       "arch": "arm64",
       "file": "subalchemy-darwin-arm64",
-      "sha256": "65a043802f928b859fba7c05cc01283296cbe785c99cfa109ce0a569175906f1",
-      "bytes": 90051714
+      "sha256": "f86c3b84ea699f57b401160e464b04a70e029b03c30beadfde03d8036d204e62",
+      "bytes": 90068226
     },
     {
       "os": "windows",
       "arch": "x64",
       "file": "subalchemy-windows-x64.exe",
-      "sha256": "5330a32b50fba1f25334ced562d64f4245ac2ac2c06c88af5f44df4fb15a48dd",
-      "bytes": 116258304
+      "sha256": "185edeaeb8c2dd4d89518b5d68c143ba5ff6d3c7e82c652d67fe6b068d9f7a23",
+      "bytes": 116278272
     }
   ],
   "docker": {
     "image": "ghcr.io/texugo7badger/subalchemy",
-    "tag": "v0.1.1"
+    "tag": "v0.1.2"
   },
-  "notes": "v0.1.1 full rebuild (Bun/TS): 5 providers, on-the-fly SRT engine, multi-language results, desktop LAN server, VPS kit, new visual identity. Bilingual notes: release/RELEASE_NOTES.md"
+  "notes": "v0.1.2 full rebuild (Bun/TS): 5 providers, on-the-fly SRT engine, multi-language results, desktop LAN server, VPS kit, new visual identity. Bilingual notes: release/RELEASE_NOTES.md"
 }
