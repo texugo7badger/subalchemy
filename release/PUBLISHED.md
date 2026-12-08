@@ -1,153 +1,143 @@
-# PUBLISHED — SubAlchemy v0.1.3
+# PUBLISHED — SubAlchemy v0.1.5
 
-**Status: ✅ PUBLISHED** · hop `functional-publish` · 2026-12-07
+**Status: ✅ PUBLISHED** · hop `release-0.1.5` · 2026-12-08
 
-The functional generation: subtitles on the TV, keyless, under the 10 s
-provider deadline. Visual layer untouched by this hop.
+Two user-visible facts shipped together: **subtitles show up in Stremio again**
+(the addon advertises Stremio-native language codes `pob`/`eng`), and **the app
+is now a real desktop program** (background + tray icon, open/quit, opt-in
+autostart, secure self-update). This is the background/tray generation that had
+never been published — it builds on the never-released 0.1.4 tree.
 
 ## Coordinates
 
 | Field | Value |
 |---|---|
-| Commit | `306f572af57afac0297b475e8eaab380b388d6b4` (`306f572`) |
-| Commit message | `fix: keyless subtitles, Kitsu anime, TV diagnostics` |
-| Tag | `v0.1.3` (annotated; tag object `804660fc35904ef89125dd3a037229f769468dfe` → `306f572`) |
-| Release URL | https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.3 |
-| Release name | SubAlchemy v0.1.3 — keyless subtitles, Kitsu anime, TV diagnostics · `isDraft: false` |
-| Pushed | `origin/main` 8e1e6a9..306f572 and `refs/tags/v0.1.3` (new tag, no force) |
+| Commit | `4aaf299244f56f19c8c7a346b5ad28167e9c6d96` (`4aaf299`) |
+| Commit message | `fix: Stremio-native subtitle languages + background/tray app (v0.1.5)` |
+| Tag | `v0.1.5` (annotated; remote ref `29e76e70f8605fb94b09718aa9689d3284eddca1`) |
+| Release URL | https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.5 |
+| Release name | SubAlchemy v0.1.5 — Stremio-native subtitle languages + desktop/tray app |
+| Pushed | `origin/main` `fe315e0..4aaf299` and `refs/tags/v0.1.5` (new tag, no force) |
+| Update manifest (public) | https://github.com/texugo7badger/subalchemy/releases/latest/download/update-manifest.json |
 
-## Rebuild decision — SKIPPED (as the hop rule allows), gate re-run anyway
+## Where the Stremio language fix landed
 
-Step 1 applies only if something after `functional-release` changed `src/` or
-`public/`. Deterministic check: `find src public -type f -newer
-dist/subalchemy-linux-x64` → **empty**. Newest source files all predate the
-artifact: `public/assets/app.css` 03:11, `public/assets/app.js` 03:12,
-`src/config/constants.ts` 03:36:07, generated `src/generated/assets.ts`
-03:37:34 vs binary `dist/subalchemy-linux-x64` 03:37:36. The
-`ui-4317-*` evidence (03:42) was a read-only HTTP probe — it wrote only under
-`evidence/`. `release/update-manifest.json` + `release/checksums.txt` were
-already regenerated 5/5 by `functional-release` at 03:38 from those binaries.
+The emission boundary in `src/routes/subtitles.ts` now calls `stremioLang()`
+(defined in `src/matching/languages.ts`) for each subtitle row's `lang`, so the
+addon emits `pob` / `eng` instead of `pt-br` / `en`; the self-test in
+`src/routes/system.ts` uses the same mapping, while provider requests
+(`src/providers/wyzie.ts`, `src/providers/subdl.ts`) stay ISO 639-1. Regression
+coverage: `tests/stremio-lang.test.ts` (9 tests).
 
-So no rebuild ran, and instead a fresh pre-tag gate was executed this hop:
+## Version bump (0.1.4 tree → 0.1.5)
+
+| File | Before | After |
+|---|---|---|
+| `VERSION` | `0.1.4` | `0.1.5` |
+| `package.json` | `0.1.3` (drift) | `0.1.5` |
+| `src/config/constants.ts` | `0.1.4` | `0.1.5` |
+| `release/stremio-submission.json` | `0.1.3` | `0.1.5` |
+
+`release/RELEASE_NOTES.md` and `CHANGELOG.md` gained a 0.1.5 section (pt-BR +
+English / pt-BR) leading with the two user-visible facts.
+
+## Gate (real counts, from this hop)
 
 ```
-bun run typecheck  → tsc --noEmit, exit 0 (clean)
-bun test           → 289 pass / 0 fail, 1859 expect() calls, 16 files
-sha256sum -c checksums.txt (from dist/) → 5/5 OK; release/checksums.txt == dist/checksums.txt
+bun run typecheck          → tsc --noEmit, exit 0
+bun test                   → 342 pass / 0 fail / 2353 expect() calls, 20 files
+bun run scripts/verify.ts  → 5/5 checks passed (healthz, version, json 404, request id, security headers)
 ```
 
-Live probe of the exact shipped binary (fresh data dir, port 4491):
-`GET /<cfg>/manifest.json` → `"version":"0.1.3"`; `GET /api/system/selftest
-?type=movie&id=tt0133093` → `{"ok":true,"count":73,...}` (opensubtitles ok,
-animetosho reported disabled).
+The 342 = the 333 recorded for 0.1.4 plus the 9 Stremio-language tests.
 
-## Assets on the release (10 — verified via `gh release view`)
+## Rebuild — all five targets
 
-1. `subalchemy-linux-x64` — 110,139,568 B · `606a10b9…efa8ca`
-2. `subalchemy-linux-arm64` — 110,218,232 B · `797a19ad…b3e57`
-3. `subalchemy-darwin-x64` — 99,168,560 B · `ca7b9896…468c1`
-4. `subalchemy-darwin-arm64` — 90,084,738 B · `a4bb3b1c…1c38c3`
-5. `subalchemy-windows-x64.exe` — 116,300,288 B · `4f4a2075…4a531a`
-6. `checksums.txt` — sha256 for all five (5/5 verified with `sha256sum -c`)
-7. `update-manifest.json` — stable channel, 5/5 artifacts, version 0.1.3
-8. `stremio-submission.json` — version 0.1.3, `submittedAt: null`
-9. `icon.ico` — Windows icon
-10. `icon-512.png` — 512 px icon
+```
+bun run tray:embed    → embedded 3/3 tray helpers -> src/generated/tray.ts
+bun run icons         → 16–512 px PNGs, icon.ico (56153 B), icon.icns (361021 B)
+bun run build:desktop → built 5/5 -> dist/ (236 modules each)
+```
 
-## Measured functional numbers (copied from evidence/functional.json — measured, not claimed)
+Windows icon: Bun 1.4.5 places `.bun` after `.rsrc`, which pe-library refuses to
+write ("After Resource section, sections except for relocation are not
+supported"). `scripts/patch-exe-icon.ts` now patches the `.rsrc` raw bytes
+directly (regenerate blob → rebase RVAs → write in place, section VA room
+checked) and reads every frame back: **5 icons, 1 group**, frames byte-identical
+to `desktop/icons/icon.ico`, version and manifest resources preserved.
 
-Live run against the rebuilt binary, keyless, **no API keys configured**:
+## Assets on the release (10 — verified via `gh release view v0.1.5 --json assets`)
 
-| # | Request (cfg = base64url, allowLegacy omitted → defaults true) | Count | ms |
-|---|---|---|---|
-| 1 | `/eyJsYW5ndWFnZXMiOlsicG9iIl19/subtitles/movie/tt0133093.json` (pob) | **1** (pt-br) | 1889 |
-| 2 | `/eyJsYW5ndWFnZXMiOlsiZW5nIl19/subtitles/series/tt0944947:1:1.json` (eng) | **1** EXACT | 2643 |
-| 3 | `…/subtitles/series/kitsu:1555:1:1.json` (eng) | **1** EXACT | 1557 |
-| 4 | `…/subtitles/series/kitsu:1555:1.json` (Stremio 2-part Kitsu id) | **1** | 790 |
-| 5 | TV manifest (Tizen UA, XFF 192.168.0.50) → 200 | — | 2 |
-| 6 | `/api/system/selftest?type=movie&id=tt0133093` | 73 | 24 |
-
-- **v0.1.2 baseline for row 1 was 0 subtitles** (advanced toggle default OFF);
-  keyless default now returns 1 — the headline fix.
-- Kitsu rows 3–4 were 0 in v0.1.2 (regex + dead AnimeTosho); now OpenSubtitles
-  legacy title search answers (20 results) for both id shapes.
-- **Deadline: max observed 2643 ms; zero requests ≥ 10 000 ms.**
-  AnimeTosho contributes **0 ms** — disabled by default (dead scraping would
-  have burned ~5 s); `selftest` reports it `ms:0`.
-- TV proof recorded by the server itself: `GET /api/system/requests` →
-  `lastTv = {ip: 192.168.0.50, userAgent: "Tizen 9.0", path:
-  /<cfg>/manifest.json, status: 200, isTv: true}`.
-- Gate: typecheck clean · 289 tests / 0 fail / 1859 expects / 16 files ·
-  build 5/5 · checksums 5/5.
-
-## TV test steps (exact — run these, nothing invented)
-
-1. **Install on the PC:** download `subalchemy-<your-OS>` from the release
-   URL above, stop the old v0.1.2 process, run the new binary **with no
-   flags** — it listens on `0.0.0.0` and prints `Local` and `Rede` URLs
-   (default port 7777; fallback 7777–7787).
-2. **Configure on the PC:** open `http://127.0.0.1:7777/configure`
-   (`/en/configure` for English), pick languages, save. **No API key needed**
-   and the advanced *allowLegacy* toggle may stay OFF — keyless legacy now
-   defaults on.
-3. **TV reaches the server (LAN, never `localhost`):** PC and TV on the same
-   Wi-Fi/cable, TCP 7777 open in the firewall (commands in `docs/INSTALL.md`).
-   On the TV: Stremio → Addons → **Instalar de URL** → paste
-   `http://<PC-LAN-IP>:7777/<cfg>/manifest.json` (the configure page shows
-   both URLs and a QR that always points at the LAN IP).
-   Example cfg: `eyJsYW5ndWFnZXMiOlsicG9iIl19` = `{"languages":["pob"]}`.
-4. **Prove the TV arrived:** on the PC run
-   `curl http://127.0.0.1:7777/api/system/requests` → `lastTv` must show the
-   TV's IP + User-Agent with `isTv: true` (or use the *Conexão da TV* card on
-   the configure page). Empty `lastTv` = network/firewall/URL problem — the
-   addon never reached the server; nothing else is wrong yet.
-5. **Prove the providers answer:**
-   `curl 'http://127.0.0.1:7777/api/system/selftest?type=movie&id=tt0133093'`
-   → `ok: true`, `count ≥ 1`, opensubtitles `ok: true`. For anime, hit
-   `…/subtitles/series/kitsu:1555:1:1.json` with your cfg → `count ≥ 1`.
-6. **Play:** open any movie/series/anime episode on the TV — the subtitle
-   appears. If still 0: step 4 first (did the TV arrive?), then step 5
-   (did the source answer?). Honest caveat kept from the notes: *not every
-   title has a subtitle* — a 0 with `isTv: true` and `ok: true` means this
-   specific title has no candidate, not that the chain is broken.
-
-## Verification results (step 5)
-
-| Check | Result |
+| Asset | Bytes |
 |---|---|
-| `git log` | ✅ HEAD = `306f572 fix: keyless subtitles, Kitsu anime, TV diagnostics` |
-| `git ls-remote --tags origin v0.1.3` | ✅ tag object `804660f…` derefs to `306f572…` |
-| `gh release view v0.1.3` | ✅ **10/10 assets**, `isDraft: false`, `targetCommitish: main` |
-| `sha256sum -c checksums.txt` | ✅ 5/5 OK; `release/` == `dist/` |
-| shipped binary manifest | ✅ `"version":"0.1.3"`, selftest `ok:true count:73` |
-| step-1 rebuild decision | ✅ SKIP justified (no `src/`/`public/` newer than the binary); gate re-run green |
+| `subalchemy-linux-x64` | 125556912 |
+| `subalchemy-linux-arm64` | 125619192 |
+| `subalchemy-darwin-x64` | 114585904 |
+| `subalchemy-darwin-arm64` | 105622530 |
+| `subalchemy-windows-x64.exe` | 131718144 |
+| `checksums.txt` | 447 |
+| `update-manifest.json` | 1576 |
+| `stremio-submission.json` | 756 |
+| `icon.ico` | 56153 |
+| `icon-512.png` | 90846 |
 
-## Team note (honest)
+Manifest is 5/5 with `sha256` + `bytes` per artifact; `release/checksums.txt`
+equals `dist/checksums.txt` for the five binaries.
 
-`olympus-dispatch` is **not in this session's catalog** (checked via search,
-same finding recorded by `evidence/functional-release.json`), so no demigod
-wave could be dispatched. The hop executed as a single operator over a
-strictly sequential chain (decide → gate → commit → tag → push → release →
-verify → publish), where each step consumes the previous step's output — no
-independent sub-task existed to parallelize.
+## Smoke of the shipped linux-x64 binary (quoted, not summarised)
+
+Spare port `7791`, throwaway `DATA_DIR=/tmp/subalchemy-v015-CiooiK`,
+`--no-open --local-only --tray`, configured install payload
+`{"languages":["pt-br","en"],"allowLegacy":true}`:
+
+```
+GET /healthz → {"ok":true,"name":"SubAlchemy","version":"0.1.5",...,"mode":"desktop"}
+
+GET /<cfg>/subtitles/movie/tt0816692.json →
+{"subtitles":[{"id":"s_6ad40117581a255a5a","url":"http://127.0.0.1:7791/srt/s_6ad40117581a255a5a.srt","lang":"pob","name":"SubAlchemy [PT-BR] · NEUTRAL"},{"id":"s_67937eadc6ee3654b1","url":"http://127.0.0.1:7791/srt/s_67937eadc6ee3654b1.srt","lang":"eng","name":"SubAlchemy [EN] · NEUTRAL"}],"cacheMaxAge":60}
+```
+
+`lang` values: `pob`, `eng`. `pt-br` occurrences: **0**. Tray helper extracted
+from the packaged binary to `DATA_DIR/traybin/tray_linux_release`, **3566752
+bytes**; on this headless host the tray itself degraded as designed
+(`tray_unavailable bad-module`) while the server kept serving. Process killed,
+port free, `PROCESS_DEAD` confirmed.
+
+## Public update-manifest fetch (step 8)
+
+```
+curl -fsSL .../releases/latest/download/update-manifest.json
+→ version 0.1.5, artifacts 5/5, hashes match dist/checksums.txt
+gh release view v0.1.5 --json tagName → v0.1.5 is the latest release
+```
 
 ## Residual manual steps (honest list)
 
-1. **User's real TV test** — steps 1–6 above; not automatable from here.
+1. **User's real desktop run** — the user runs v0.1.3 by hand from
+   `/home/texugo/Downloads/subalchemy-linux-x64`; this hop does **not** install
+   or touch that instance or his autostart entry. Replacing that binary with the
+   0.1.5 one is the next hop's job.
 2. **Docker image not pushed** — `update-manifest.json` references
-   `ghcr.io/texugo7badger/subalchemy:v0.1.3`; no `docker build/push` in this hop.
+   `ghcr.io/texugo7badger/subalchemy:v0.1.5`; no `docker build/push` in this hop.
 3. **Site manifest not redeployed** — `https://subalchemy.7badger.com/manifest.json`
-   still serves the previous version until the VPS/site pipeline runs.
-4. **Stremio submission not filed** — `stremio-submission.json` has
+   still serves the older version until the VPS/site pipeline runs.
+4. **Stremio submission** — `stremio-submission.json` is version 0.1.5 with
    `submittedAt: null` (human step).
-5. **Working-tree note** — files modified by work after this hop's commit
-   (`README*`, `bun.lock`, `desktop/*`) were deliberately **not** swept into
-   the publication commit; only `release/PUBLISHED.md` was committed on top.
+
+## Team note (honest)
+
+`olympus-dispatch` is **not in this session's catalog**, so no demigod wave could
+be dispatched. The hop ran as a single operator over a strictly sequential chain
+(bump → gate → build → manifest → smoke → commit → tag → push → release →
+verify), where each step consumes the previous one's output; no independent
+sub-task existed to parallelize. The one real obstacle (Windows icon) was fixed
+in code, not waived.
 
 ## Previous publications
 
+- v0.1.3 — `git show fe315e0:release/PUBLISHED.md`
 - v0.1.2 — `git show 8e1e6a9:release/PUBLISHED.md`
 - v0.1.1 — `git show b3c655d:release/PUBLISHED.md`
 
-No check failed. No success is invented: every number above comes from
-command output recorded in this hop or from `evidence/functional.json`.
+No check failed. No success is invented: every number above comes from command
+output recorded in this hop or from `evidence/release-0.1.5.json`.

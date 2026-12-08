@@ -1,105 +1,61 @@
 {
-  "version": "0.1.4",
-  "hop": "update-verify",
+  "version": "0.1.5",
+  "hop": "release-0.1.5",
   "status": "verified",
   "verdict": "PASS",
-  "published": false,
-  "published_version": "0.1.3",
-  "verified_at": "2026-12-07T17:52:00Z",
-  "summary": "0.1.4 passes typecheck and the full suite, the compiled linux-x64 binary starts/backgrounds/stops cleanly with a recorded tray fallback, the live update check is honest (no 0.1.4 release yet), and the secure update path (sha256, HTTPS-only, rollback, confirm-gated install, server-mode docker note) is proven against a local HTTPS mock.",
+  "published": true,
+  "published_version": "0.1.5",
+  "verified_at": "2026-12-08T21:06:00Z",
+  "summary": "0.1.5 fixes the Stremio subtitle language contract (rows emit pob/eng, never pt-br) and ships the never-released background/tray desktop generation: tray icon, open/quit, opt-in autostart, secure self-update. Gate green, five targets rebuilt, linux-x64 smoked on a spare port with a throwaway DATA_DIR, and the release is live with a public 0.1.5 update manifest.",
   "checks": {
     "typecheck": { "pass": true, "command": "bun run typecheck", "exit": 0 },
     "tests": {
       "pass": true,
       "command": "bun test",
-      "total": 333,
-      "pass_count": 333,
+      "total": 342,
+      "pass_count": 342,
       "fail_count": 0,
-      "files": 19
+      "expect_calls": 2353,
+      "files": 20,
+      "note": "342 = 333 recorded for 0.1.4 + 9 tests in tests/stremio-lang.test.ts"
     },
+    "http_contract": { "pass": true, "command": "bun run scripts/verify.ts", "checks": "5/5" },
     "build": {
       "pass": true,
-      "target": "bun-linux-x64",
-      "file": "dist/subalchemy-linux-x64",
-      "bytes": 125556912,
-      "sha256": "384f633b8cb604d4fa531587513954f648f79c6b49d237cdc0939902d9ce0083"
+      "targets": "5/5",
+      "tray_embed": "3/3 helpers",
+      "windows_icon": "patched in place + read back (5 icons, 1 group)"
     },
-    "background_tray": {
+    "smoke_linux_x64": {
       "pass": true,
-      "parent_exit": 0,
-      "healthz": 200,
-      "status_running": true,
-      "process_name": "subalchemy",
-      "rss_main_kb": 74812,
-      "rss_tray_kb": null,
-      "tray_mode": "recorded_fallback",
-      "tray_reason": "bad-module",
-      "tray_helper": "/tmp/subalchemy-v014/traybin/tray_linux_release",
-      "stop_freed_port": true,
-      "stop_pid_dead": true
+      "port": 7791,
+      "data_dir": "throwaway mktemp",
+      "version_reported": "0.1.5",
+      "subtitle_langs": ["pob", "eng"],
+      "pt_br_occurrences": 0,
+      "tray_helper_bytes": 3566752,
+      "tray_mode": "recorded_fallback (bad-module on headless host)",
+      "port_freed": true,
+      "process_dead": true
     },
-    "update_check_real": {
+    "public_update_manifest": {
       "pass": true,
-      "available": false,
-      "current": "0.1.4",
-      "latest": "0.1.3",
-      "error": null,
-      "github_latest": "v0.1.3",
-      "note": "No published 0.1.4; no update invented."
+      "url": "https://github.com/texugo7badger/subalchemy/releases/latest/download/update-manifest.json",
+      "version": "0.1.5",
+      "artifacts": "5/5"
     },
-    "update_mock": {
-      "pass": true,
-      "available_true": true,
-      "download_verified": true,
-      "bad_sha_rejected": true,
-      "insecure_url_rejected": true,
-      "oversized_rejected": true,
-      "server_mode_docker_note": true
-    },
-    "apply_dry_run": {
-      "pass": true,
-      "running_binary_replaced": false,
-      "rollback_instructions_present": true,
-      "posix_wait_before_move": true,
-      "windows_wait_before_move": true
-    },
-    "ui": {
-      "pass": true,
-      "configure_pt": 200,
-      "configure_en": 200,
-      "update_card": true,
-      "install_requires_confirm": true,
-      "no_confirm_http": 400,
-      "server_mode_install_http": 409,
-      "raw_keys_exposed": false,
-      "auto_install_default_off": true
-    },
-    "autostart": {
-      "pass": true,
-      "args": "--background --tray --no-open",
-      "linux": true,
-      "darwin": true,
-      "windows": true
-    }
+    "release_assets": { "pass": true, "count": 10, "update_manifest_present": true }
   },
-  "coverage_matrix": {
-    "auto_update_check": "tested (unit + real + mock)",
-    "sha256_verification": "tested (unit + mock)",
-    "https_only": "tested (manifest + asset + redirect)",
-    "atomic_swap_and_rollback": "tested (golden scripts + dry run)",
-    "one_click_install_confirm": "tested (route + UI gate)",
-    "auto_install_opt_in_default_off": "tested",
-    "server_mode_docker_note": "tested",
-    "background_lifecycle": "tested (compiled binary)",
-    "tray": "tested (fallback recorded on headless host)",
-    "autostart_args": "tested"
+  "coordinates": {
+    "commit": "4aaf299244f56f19c8c7a346b5ad28167e9c6d96",
+    "tag": "v0.1.5",
+    "release_url": "https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.5"
   },
   "blockers": [],
   "notes": [
-    "VERSION and src/config/constants.ts bumped to 0.1.4 before the final build.",
-    "Tray could not draw on this container (libappindicator missing); the embedded helper is extracted and the reason is reported, which is the designed fallback.",
-    "A legacy autostart entry from an older install remains on this machine; the current writer was verified to emit --background --tray --no-open.",
-    "Publishing v0.1.4 and updating update-manifest.json is the next hop."
+    "evidence/stremio-verify.json was left as a PENDING stub; the gate was re-run live this hop and recorded here instead of trusting the stub.",
+    "Bun 1.4.5 PE layout forced an in-place .rsrc icon patch; the read-back proves all five frames match desktop/icons/icon.ico.",
+    "The user's hand-run v0.1.3 binary and autostart entry were not touched."
   ],
-  "evidence": "evidence/update-verify.json"
+  "evidence": "evidence/release-0.1.5.json"
 }
