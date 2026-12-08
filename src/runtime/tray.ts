@@ -369,18 +369,26 @@ export function trayUpdateTitle(update?: { available?: boolean; latest?: string 
   return update?.available && update.latest ? `Atualização disponível: v${update.latest}` : TRAY_MENU.checkUpdates;
 }
 
-/** Deterministic menu; exported so tests lock titles/order and the check state. */
+/**
+ * Deterministic menu; exported so tests lock titles/order and the check state.
+ *
+ * `platform` is injectable so the icon-only rule is testable off-host. On Linux
+ * systray2's `Menu.title` becomes the GNOME AppIndicator label rendered as text
+ * beside the icon, so it is empty (icon only); on Windows/macOS the same field
+ * is the native hover text, so it keeps the product name.
+ */
 export function buildTrayMenu(
   icon: string,
   autostart: { enabled: boolean; supported: boolean; reason?: string },
   update?: { available: boolean; latest: string | null },
+  platform: string = process.platform,
 ): TrayMenuShape {
   const autostartTip = autostart.supported
     ? 'Ligar/desligar a inicialização junto com o PC'
     : `Iniciar com o PC: ${autostartReasonLabel(autostart.reason)}`;
   return {
     icon,
-    title: 'SubAlchemy',
+    title: platform === 'linux' ? '' : 'SubAlchemy',
     tooltip: 'SubAlchemy — servidor de legendas',
     items: [
       { title: TRAY_MENU.open, tooltip: 'Abrir a configuração', enabled: true },
@@ -499,7 +507,14 @@ function loadSystray(): Promise<unknown> {
 
 async function defaultCtor(loader: () => Promise<unknown>): Promise<NativeCtor> {
   const module = (await loader()) as { default?: unknown; SystemTray?: unknown };
-  const candidate = module.default ?? module.SystemTray;
+  let candidate = module.default ?? module.SystemTray;
+  // `bun build --compile` wraps the CJS systray2 module one level deeper than
+  // `bun run` does: at runtime `default` is `{ default: SysTray }` instead of
+  // `SysTray`. Unwrap the nested namespace so the constructor is found in both
+  // the dev and compiled shapes (otherwise the tray dies with `bad-module`).
+  if (candidate && typeof candidate !== 'function' && typeof (candidate as { default?: unknown }).default === 'function') {
+    candidate = (candidate as { default: unknown }).default;
+  }
   if (typeof candidate !== 'function') throw new TrayUnavailable('bad-module');
   return candidate as NativeCtor;
 }
@@ -560,7 +575,7 @@ export async function startTray(options: TrayOptions): Promise<TrayHandle> {
   }
 
   const autostart = autostartStatus(options.execPath);
-  const menu = buildTrayMenu(icon, autostart);
+  const menu = buildTrayMenu(icon, autostart, undefined, platform);
   let tray: NativeTray;
 
   // systray2 resolves ./traybin relative to CWD; enter DATA_DIR for ready()

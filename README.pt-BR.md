@@ -186,6 +186,14 @@ Formato append-only: cada rodada acrescenta linhas abaixo; nada acima é reescri
 - **Nada disso chega ao usuário sem release.** O instalador baixa de `releases/latest`, e a última release é a **v0.1.3**, que não tem bandeja nenhuma: todo o trabalho de background/tray/autostart está na árvore 0.1.4 nunca publicada. Publicar é pré-requisito do programa instalado, não um passo opcional depois.
 - **Controle de saída explícito:** o hop de instalação precisa provar o ciclo inteiro — parar (`--stop`), desativar (`--no-autostart`), reativar (`--autostart`) e voltar a subir em background. Se a bandeja não puder ser verificada nesta sessão (unattended, sem olho na tela), o relatório diz isso com o token de `reason` exato em vez de inventar um ícone funcionando.
 
+**Rodada 4 — 2026-12-08 (bandeja só com ícone)**
+
+- **A bandeja funciona; o rótulo era o problema.** Com a 0.1.5 instalada, `--status` reportou `running:true, tray:true`. O que incomodava era o texto ao lado do ícone.
+- **Origem exata:** `buildTrayMenu()` devolvia `title: 'SubAlchemy'` no objeto `Menu` do systray2, e no AppIndicator do GNOME esse campo é o rótulo visível ao lado do ícone. O `tooltip` (`SubAlchemy — servidor de legendas`) é hover e continua.
+- **Correção condicionada por plataforma:** no Linux o `title` vai vazio (só ícone); no Windows/macOS ele continua `'SubAlchemy'` porque ali o systray2 usa esse campo como tooltip nativo. A função ganha a plataforma como argumento injetável para os testes fixarem a matriz — em vez de virar um teste dependente do host.
+- **Fronteira:** nada de menu, ordem, `checked` do autostart ou handlers foi tocado. O `git diff` do hop é limitado a `src/runtime/tray.ts` e `tests/tray.test.ts`, o que também serve de prova de que não houve regressão colateral.
+- **Limite honesto:** uma sessão unattended não vê pixels. A evidência é o campo `title` vazio e a matriz de testes, não uma captura de tela — a confirmação visual fica com o usuário.
+
 ## Critérios de aceite
 
 1. `bun install && bun run typecheck && bun test` verdes.

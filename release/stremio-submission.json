@@ -1,7 +1,7 @@
 {
   "name": "SubAlchemy",
   "addonId": "org.subalchemy.addon",
-  "version": "0.1.5",
+  "version": "0.1.6",
   "manifestUrl": "https://subalchemy.7badger.com/manifest.json",
   "repo": "https://github.com/texugo7badger/subalchemy",
   "logo": "https://subalchemy.7badger.com/assets/logo.svg",

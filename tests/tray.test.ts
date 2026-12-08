@@ -164,7 +164,7 @@ describe('GNOME appindicator detection (pure)', () => {
 
 describe('menu and TV address', () => {
   test('menu order, titles and autostart check state are stable', () => {
-    const menu = buildTrayMenu('/tmp/icon.png', { enabled: true, supported: true });
+    const menu = buildTrayMenu('/tmp/icon.png', { enabled: true, supported: true }, undefined, 'linux');
     expect(menu.items.map((item) => item.title)).toEqual([
       TRAY_MENU.open,
       TRAY_MENU.copyTv,
@@ -175,7 +175,30 @@ describe('menu and TV address', () => {
       TRAY_MENU.quit,
     ]);
     expect(menu.items[3]?.checked).toBe(true);
-    expect(menu.title).toBe('SubAlchemy');
+    // Updated for icon-only Linux: the label moved out of `title`.
+    expect(menu.title).toBe('');
+  });
+
+  test('menu title is icon-only on Linux and native on Windows/macOS', () => {
+    const icon = '/tmp/icon.png';
+    const autostart = { enabled: true, supported: true };
+    const linux = buildTrayMenu(icon, autostart, undefined, 'linux');
+    expect(linux.title).toBe('');
+    expect(linux.tooltip).toBe('SubAlchemy — servidor de legendas');
+
+    for (const platform of ['win32', 'darwin'] as const) {
+      const menu = buildTrayMenu(icon, autostart, undefined, platform);
+      expect(menu.title).toBe('SubAlchemy');
+      expect(menu.tooltip).toBe('SubAlchemy — servidor de legendas');
+    }
+  });
+
+  test('update item title still reflects availability per platform', () => {
+    for (const platform of ['linux', 'win32'] as const) {
+      const menu = buildTrayMenu('/tmp/icon.png', { enabled: false, supported: true }, { available: true, latest: '9.9.9' }, platform);
+      expect(menu.items[2]?.title).toBe('Atualização disponível: v9.9.9');
+      expect(menu.items[3]?.checked).toBe(false);
+    }
   });
 
   test('TV address is a manifest URL', () => {

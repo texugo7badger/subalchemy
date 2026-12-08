@@ -1,6 +1,6 @@
 {
-  "version": "0.1.5",
-  "releasedAt": "2026-12-08T21:05:42.401Z",
+  "version": "0.1.6",
+  "releasedAt": "2026-12-08T21:44:10.028Z",
   "channel": "stable",
   "addonId": "org.subalchemy.addon",
   "manifestUrl": "https://subalchemy.7badger.com/manifest.json",
@@ -9,41 +9,41 @@
       "os": "linux",
       "arch": "x64",
       "file": "subalchemy-linux-x64",
-      "sha256": "2c572c544665e4274ccbe1c013bf20079f70a0ca0944bd8c4d6fb36516330dfb",
+      "sha256": "e10d8bc9686e216bb1e4f2d34250249de05e597bf29e5e6b47d458335a06573a",
       "bytes": 125556912
     },
     {
       "os": "linux",
       "arch": "arm64",
       "file": "subalchemy-linux-arm64",
-      "sha256": "3ea03917259b5882b30af48e1a1b2eaf958b7eaccf3cedaf6858282359b0962d",
+      "sha256": "a7a622a68052870cda9af92121daac624449485e0bb6c0d722504be0becffaed",
       "bytes": 125619192
     },
     {
       "os": "darwin",
       "arch": "x64",
       "file": "subalchemy-darwin-x64",
-      "sha256": "1e2f66a983f1c96431b1ec3db1695030164a89233462482e3d6a408a6a489770",
+      "sha256": "577b730f9786671917861f3da6ab663177faf8856e6656b7a72760ba6b824187",
       "bytes": 114585904
     },
     {
       "os": "darwin",
       "arch": "arm64",
       "file": "subalchemy-darwin-arm64",
-      "sha256": "77b1532e341e15f886e9b54f1b4cfe24285aec4289e03655db1e56ba6b7ce841",
+      "sha256": "0e45bbace731e846b9cab63f1dcad542e37857b608edb0426a05e4858464408c",
       "bytes": 105622530
     },
     {
       "os": "windows",
       "arch": "x64",
       "file": "subalchemy-windows-x64.exe",
-      "sha256": "500e25c687838d09841a5dfd0e68687e5d8e26be7491e70ae146dd8fade20160",
-      "bytes": 131718144
+      "sha256": "b31f9a8a9115f53554a3cfb9717c58cae5314ff47f09f4e3a96769c7421c563a",
+      "bytes": 131718656
     }
   ],
   "docker": {
     "image": "ghcr.io/texugo7badger/subalchemy",
-    "tag": "v0.1.5"
+    "tag": "v0.1.6"
   },
-  "notes": "v0.1.5: Stremio-native subtitle languages (pob/eng) restore subtitle auto-select, and the app is now a real desktop program (background, tray icon, opt-in autostart, secure self-update). Bilingual notes: release/RELEASE_NOTES.md"
+  "notes": "v0.1.6: the tray is icon-only on Linux — the AppIndicator label beside the icon is gone, the hover tooltip stays, Windows/macOS keep their native title — and the compiled binary starts its tray again (nested systray2 default unwrapped). Bilingual notes: release/RELEASE_NOTES.md"
 }

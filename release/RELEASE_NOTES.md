@@ -1,3 +1,83 @@
+# Notas de release — SubAlchemy v0.1.6
+
+**Data: 08/12/2026** · canal `stable` · addon `org.subalchemy.addon`
+
+## O que mudou (pt-BR)
+
+**A bandeja mostra apenas o ícone.** O texto ao lado do ícone (`SubAlchemy`)
+na barra de status do GNOME era o rótulo do AppIndicator — chamativo e
+estranho ao lado de todos os outros ícones. Esse rótulo saiu: no Linux
+`buildTrayMenu()` agora envia `title: ''`. **O tooltip continua no hover**
+(`SubAlchemy — servidor de legendas`) e, no Windows/macOS, o `title` continua
+`SubAlchemy`, porque ali o mesmo campo é o tooltip nativo do sistema. O menu,
+a ordem dos itens, o `checked` do autostart e os handlers não mudaram.
+
+- **Só ícone no Linux.** `title: ''` no AppIndicator; o `tooltip` de hover
+  permanece igual.
+- **Windows/macOS intactos.** Lá `title` é o texto nativo do hover, então
+  segue `SubAlchemy`.
+- **A bandeja volta a subir no binário compilado.** `defaultCtor()` agora
+  desembrulha o `default` aninhado que o `bun build --compile` cria em volta
+  do systray2 — a causa do `bad-module` que derrubava a bandeja no executável
+  publicado. É a correção que faltava na 0.1.5.
+
+### Verificação
+
+`bun run typecheck` limpo · `bun test` verde · `bun run scripts/verify.ts`
+passa · cinco alvos reconstruídos · `release/update-manifest.json` e
+`release/checksums.txt` regenerados dos binários reais · reinstalação nesta
+máquina via `desktop/install.sh --autostart` (servidor respondendo em
+`/healthz` e `/api/system/status` depois da troca) · evidência em
+`evidence/tray-icon-only-ship.json`.
+
+### Atualização
+
+Baixe o binário da sua plataforma em
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.6> e confira o
+SHA-256 em `release/checksums.txt`. O addon não muda: mesma manifestação
+`org.subalchemy.addon`, mesma URL — só a versão reportada sobe para 0.1.6.
+
+---
+
+# Release notes — SubAlchemy v0.1.6
+
+**Date: 2026-12-08** · channel `stable` · addon `org.subalchemy.addon`
+
+## What changed (English)
+
+**The tray is icon-only.** The word next to the icon in the GNOME status bar
+was the AppIndicator label — loud and odd beside every other icon. It's gone:
+on Linux `buildTrayMenu()` now sends `title: ''`. **The tooltip survives on
+hover** (`SubAlchemy — servidor de legendas`), and on Windows/macOS `title`
+stays `SubAlchemy` because there the same field *is* the native hover text.
+The menu, item order, autostart check state and handlers did not change.
+
+- **Icon only on Linux.** Empty AppIndicator label; hover tooltip unchanged.
+- **Windows/macOS untouched.** `title` remains the native hover text.
+- **The tray starts again in the compiled binary.** `defaultCtor()` unwraps
+  the nested `default` that `bun build --compile` wraps around systray2 —
+  the cause of the `bad-module` that killed the tray in the published
+  executable. This is the fix the 0.1.5 release was missing.
+
+### Verification
+
+`bun run typecheck` clean · `bun test` green · `bun run scripts/verify.ts`
+passes · all five targets rebuilt · `release/update-manifest.json` and
+`release/checksums.txt` regenerated from the real binaries · reinstalled on
+this machine with `desktop/install.sh --autostart` (server answering
+`/healthz` and `/api/system/status` after the swap) · evidence in
+`evidence/tray-icon-only-ship.json`.
+
+### Updating
+
+Grab your platform binary from
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.6> and check
+its SHA-256 against `release/checksums.txt`. The addon is unchanged: same
+`org.subalchemy.addon` manifest, same URL — only the reported version moves
+to 0.1.6.
+
+---
+
 # Notas de release — SubAlchemy v0.1.5
 
 **Data: 08/12/2026** · canal `stable` · addon `org.subalchemy.addon`

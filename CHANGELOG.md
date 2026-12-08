@@ -2,6 +2,18 @@
 
 Datas em formato ISO (AAAA-MM-DD). Estrutura inspirada em Keep a Changelog.
 
+## [0.1.6] - 2026-12-08
+
+### Alterado
+
+- **A bandeja passa a mostrar só o ícone, sem o texto ao lado.** No Linux o
+  campo `title` do menu do `systray2` vira o rótulo do AppIndicator do GNOME,
+  então `buildTrayMenu()` agora envia `title: ''` nessa plataforma; o
+  `tooltip` (`SubAlchemy — servidor de legendas`) continua igual e é o texto
+  do hover. Windows/macOS mantêm `title: 'SubAlchemy'` porque ali o mesmo
+  campo é o tooltip nativo. O menu, a ordem dos itens, o `checked` do
+  autostart e os handlers não mudaram.
+
 ## [0.1.5] - 2026-12-08
 
 Duas mudanças que o usuário sente na hora: a legenda volta a aparecer no

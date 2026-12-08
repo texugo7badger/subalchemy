@@ -175,9 +175,10 @@ function collectArtifacts(): { artifacts: Artifact[]; missing: string[] } {
 
 function writeUpdateManifest(version: string, artifacts: Artifact[], missing: string[]): string {
   const notes =
-    `v${version}: Stremio-native subtitle languages (pob/eng) restore subtitle ` +
-    'auto-select, and the app is now a real desktop program (background, tray ' +
-    'icon, opt-in autostart, secure self-update). ' +
+    `v${version}: the tray is icon-only on Linux — the AppIndicator label ` +
+    'beside the icon is gone, the hover tooltip stays, Windows/macOS keep ' +
+    'their native title — and the compiled binary starts its tray again ' +
+    '(nested systray2 default unwrapped). ' +
     (missing.length > 0 ? `Pending binaries: ${missing.join(', ')}. ` : '') +
     'Bilingual notes: release/RELEASE_NOTES.md';
 

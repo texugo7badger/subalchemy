@@ -168,7 +168,7 @@ Type=Application
 Name=SubAlchemy
 GenericName=Servidor de legendas
 Comment=Servidor local de legendas para Stremio (segundo plano, com bandeja)
-Exec=subalchemy --background --tray
+Exec=$BIN_PATH --background --tray
 Terminal=false
 StartupWMClass=subalchemy
 StartupNotify=false
@@ -178,11 +178,11 @@ Actions=Open;Stop;
 
 [Desktop Action Open]
 Name=Abrir configuração
-Exec=subalchemy --open
+Exec=$BIN_PATH --open
 
 [Desktop Action Stop]
 Name=Parar
-Exec=subalchemy --stop
+Exec=$BIN_PATH --stop
 EOF
   chmod 644 "$SHORTCUT_PATH" 2>/dev/null || true
   command -v update-desktop-database >/dev/null 2>&1 &&
