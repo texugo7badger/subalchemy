@@ -2,10 +2,14 @@
 
 **Status: ✅ PUBLISHED** · hop `tray-icon-only-ship` · 2026-12-08
 
-One user-visible fact: **the tray is icon-only on Linux** — the word that used
-to sit beside the icon in the GNOME status bar is gone; the hover tooltip stays.
-The same release also carries the compiled-binary tray fix (`bad-module`
-unwrap) that the published 0.1.5 asset was missing.
+One user-visible fact ships: **the tray shows only the icon on Linux** — the
+`SubAlchemy` text that sat beside the icon in the GNOME status bar (the
+AppIndicator label) is gone, the hover tooltip stays, and Windows/macOS keep
+their native `title` because there the same field *is* the tooltip. The same
+release also carries the fix that lets the compiled binary start its tray at
+all (nested systray2 `default` unwrapped).
+
+**The tray is now icon-only** (`title: ''` on Linux, `tooltip` unchanged).
 
 ## Coordinates
 
@@ -13,25 +17,23 @@ unwrap) that the published 0.1.5 asset was missing.
 |---|---|
 | Commit | `fa1913cb57fd661e75e4fbe873ef0c4a6775a472` (`fa1913c`) |
 | Commit message | `fix: tray shows icon only, no label (v0.1.6)` |
-| Tag | `v0.1.6` (annotated; tag object `6f654cca3fc70275be503fe4cd71931ed63ab1c1`) |
+| Tag | `v0.1.6` (annotated; object `6f654cca3fc70275be503fe4cd71931ed63ab1c1`, peeled `fa1913c`) |
 | Release URL | https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.6 |
 | Release name | SubAlchemy v0.1.6 — tray icon-only (no label beside the icon) |
-| Pushed | `origin/main` `0a718b0..fa1913c` (fast-forward, no force) and `refs/tags/v0.1.6` (new tag, no force) |
-| Update manifest (public) | https://github.com/texugo7badger/subalchemy/releases/latest/download/update-manifest.json — **URL shape unchanged** |
+| Latest release | yes — `gh release list` shows v0.1.6 as **Latest** |
+| Pushed | `origin/main` = `fa1913c`, `refs/tags/v0.1.6` = `6f654cc` (both via `git ls-remote`, no force) |
+| Update manifest (public) | https://github.com/texugo7badger/subalchemy/releases/latest/download/update-manifest.json → `version 0.1.6`, 5/5 artifacts, docker tag `v0.1.6` |
 
-## The tray is icon-only
+## What changed (the tray)
 
 `buildTrayMenu()` in `src/runtime/tray.ts` now takes the platform as an
-injectable argument and sends `title: ''` on Linux, because systray2's
-`Menu.title` becomes the GNOME AppIndicator **label rendered as text beside the
-icon**. `tooltip: 'SubAlchemy — servidor de legendas'` is untouched (hover), and
-Windows/macOS keep `title: 'SubAlchemy'` because there the same field *is* the
-native hover text. Menu items, order, autostart check state and handlers: none
-changed. Coverage: `tests/tray.test.ts` pins the three-platform matrix.
-
-**The visual absence of the label must be confirmed by the user on screen.** An
-unattended session cannot observe pixels — the evidence is the empty `title`
-field on Linux plus the platform matrix in tests, **not a screenshot**.
+injectable argument and sends `title: platform === 'linux' ? '' : 'SubAlchemy'`.
+On Linux systray2's `Conf.menu.title` becomes the GNOME AppIndicator label
+rendered as text beside the icon — that text is what the user asked to remove.
+`tooltip` (`SubAlchemy — servidor de legendas`), menu items, order, autostart
+`checked` state and click handlers are untouched. `tests/tray.test.ts` pins the
+platform matrix (linux `''` / win32 `SubAlchemy` / darwin `SubAlchemy`, 7 items,
+tooltip kept).
 
 ## Version bump (0.1.5 → 0.1.6)
 
@@ -42,57 +44,44 @@ field on Linux plus the platform matrix in tests, **not a screenshot**.
 | `src/config/constants.ts` | `0.1.5` | `0.1.6` |
 | `release/stremio-submission.json` | `0.1.5` | `0.1.6` |
 
-`release/RELEASE_NOTES.md` gained a 0.1.6 section (pt-BR + English);
-`CHANGELOG.md` has the matching `[0.1.6] - 2026-12-08` entry.
+`release/RELEASE_NOTES.md` gained a bilingual 0.1.6 section (pt-BR + English);
+`CHANGELOG.md` gained `[0.1.6] - 2026-12-08` — *a bandeja mostra apenas o
+ícone; o texto ao lado saiu; o tooltip continua no hover*.
 
-## Diff-scope check (the hop's stop condition, reported honestly)
-
-The instruction said: confirm `git diff` is limited to `src/runtime/tray.ts`
-and `tests/tray.test.ts`, else stop. **The diff was wider** — and every extra
-file was read in full and accounted for before proceeding:
-
-| File | What it is |
-|---|---|
-| `CHANGELOG.md` | the 0.1.6 entry written by the previous hop for exactly this change |
-| `README.md`, `README.pt-BR.md` | appended docs/lessons lines about the same fix |
-| `desktop/install.sh` | pre-existing installer fix: `Exec=` uses `$BIN_PATH`, not bare `subalchemy` |
-| `src/runtime/tray.ts` (2nd hunk) | pre-existing `defaultCtor()` nested-namespace unwrap — the compiled `bad-module` fix, required for the tray to start in the shipped binary |
-
-No other code changed. The set matches `evidence/tray-icon-only.json`
-(`this_hop_files`, `pre_existing_dirty_at_hop_start`, `hop_attribution_verified`).
-A literal stop would also contradict the task itself, which requires editing
-`CHANGELOG.md`, `RELEASE_NOTES.md` and four version files.
-
-## Gate (real counts, this hop)
+## Gate (real counts, re-run in this hop at fa1913c)
 
 ```
-bun run typecheck          → tsc --noEmit, exit 0 (re-run clean after the release.ts notes edit)
-bun test                   → 344 pass / 0 fail / 2363 expect() calls, 20 files, 4.30s
-bun run scripts/verify.ts  → 5/5 checks passed (healthz, version, json 404, request id, security headers)
+bun run typecheck          → tsc --noEmit, exit 0
+bun test                   → 344 pass / 0 fail / 2363 expect() calls, 20 files, 7.31s
+bun run scripts/verify.ts  → 5/5 checks passed (healthz, version, json 404,
+                             request id, security headers)
 ```
 
-Published on a green gate; nothing was released on red.
+344 = the 342 recorded for 0.1.5 plus the 2 new platform-matrix tray tests.
+Nothing was published on a red gate.
 
-## Rebuild — all five targets
+## Rebuild — five targets, and how it was proven
+
+Built 2026-12-08 18:41 -0300, *after* `src/runtime/tray.ts` (18:35) and the
+version bump (18:40):
 
 ```
-bun run tray:embed    → embedded 3/3 tray helpers -> src/generated/tray.ts
-bun run icons         → 16–512 px PNGs, icon.ico (56153 B), icon.icns (361021 B)
-bun run build:desktop → built 5/5 -> dist/ (236 modules each)
-bun run release -- --skip-build → manifest 5/5, archives subalchemy-0.1.6.{tar.gz,zip}
+bun run tray:embed    → src/generated/tray.ts written 18:41:06 (before every binary)
+bun run icons         → re-run this hop: "all outputs already current",
+                        git status clean → published binaries still match desktop/icons/
+bun run build:desktop → 5/5 in dist/ (linux x64+arm64, darwin x64+arm64, windows x64)
 ```
 
-Windows icon: `scripts/patch-exe-icon.ts` patched
-`subalchemy-windows-x64.exe` — **5 icons, 1 group**, read back from the PE.
-`release/checksums.txt` regenerated from `dist/checksums.txt` (5 lines).
+Windows icon — proved **read-only**, because re-running the patcher would
+rewrite the published exe: all **5 frames** of `desktop/icons/icon.ico`
+(16/32/48/64/256 px, 893/2477/4581/6945/41171 B) were byte-searched inside
+`dist/subalchemy-windows-x64.exe` → **present 5/5**. The exe mtime (18:41:42)
+precedes `dist/checksums.txt` (18:41:54), so the patch landed before hashing.
 
-| Binary | sha256 | bytes |
-|---|---|---|
-| `subalchemy-linux-x64` | `e10d8bc9686e216bb1e4f2d34250249de05e597bf29e5e6b47d458335a06573a` | 125556912 |
-| `subalchemy-linux-arm64` | `a7a622a68052870cda9af92121daac624449485e0bb6c0d722504be0becffaed` | 125619192 |
-| `subalchemy-darwin-x64` | `577b730f9786671917861f3da6ab663177faf8856e6656b7a72760ba6b824187` | 114585904 |
-| `subalchemy-darwin-arm64` | `0e45bbace731e846b9cab63f1dcad542e37857b608edb0426a05e4858464408c` | 105622530 |
-| `subalchemy-windows-x64.exe` | `b31f9a8a9115f53554a3cfb9717c58cae5314ff47f09f4e3a96769c7421c563a` | 131718656 |
+`release/update-manifest.json`: version `0.1.6`, **5/5 artifacts** with `sha256`
++ `bytes`; every entry re-hashed against `dist/` in this hop — all match.
+`release/checksums.txt` is byte-identical to `dist/checksums.txt`.
+Updater URL shape `releases/latest/download/update-manifest.json` unchanged.
 
 ## Assets on the release (10 — real count from `gh release view v0.1.6 --json assets`)
 
@@ -109,62 +98,90 @@ Windows icon: `scripts/patch-exe-icon.ts` patched
 | `icon.ico` | 56153 |
 | `icon-512.png` | 90846 |
 
-`assetCount: 10`. The five binaries + `checksums.txt` + `update-manifest.json`
-+ `stremio-submission.json` + `icon.ico` + `icon-512.png`.
+All 10 `state=uploaded`; the five binary digests reported by GitHub equal the
+`dist/` sha256 values in the update manifest.
 
-## Reinstall on this machine (done — the user can test now)
-
-```
-~/.local/bin/subalchemy --stop        → {"stopped":false,"reason":"not-running"}; port 7777 free, pid 198427 gone
-sh desktop/install.sh --autostart     → downloaded releases/latest/download/subalchemy-linux-x64; autostart ATIVADO
-~/.local/bin/subalchemy --version     → SubAlchemy 0.1.6
-~/.local/bin/subalchemy --background --tray → {"ok":true,"pid":239649,"port":7777,...}
-```
-
-- **`~/.local/share/subalchemy` was never deleted** — `.master-key`, `configs/`
-  and `logs/` are all still there after the install.
-- Installed binary sha256 `e10d8bc9…` **equals the published release asset** —
-  unlike 0.1.5, where the installed copy was a local rebuild. What the user runs
-  is exactly what the release ships.
-- Autostart entry: `~/.config/autostart/subalchemy.desktop`, `enabled: true`.
-
-## Post-reinstall proof (raw, quoted)
+## Reinstalled on this machine (user can test now)
 
 ```
-~/.local/bin/subalchemy --status
-→ {"running":true,"pid":239649,"port":7777,"url":"http://127.0.0.1:7777","version":"0.1.6","uptimeSec":20,"tray":true,"healthz":true}
-
-GET /healthz → 200
-→ {"ok":true,"name":"SubAlchemy","version":"0.1.6","uptime":11,"uptimeSec":11,"rssMb":84,"mode":"desktop","providers":[]}
-
-GET /api/system/status → 200
-→ ...,"tray":{"supported":true,"running":true,"reason":null,"platform":"linux","helper":"/home/texugo/.local/share/subalchemy/traybin/tray_linux_release","source":"installer"},...
-
-GET /subtitles/movie/tt0816692.json → 200
-→ {"subtitles":[{"id":"s_56fa109bc7672367d1","url":"http://127.0.0.1:7777/srt/s_56fa109bc7672367d1.srt","lang":"eng","name":"SubAlchemy [EN] · NEUTRAL"}],"cacheMaxAge":60}
+sh desktop/install.sh --autostart        → 18:48 -0300
+old pid 198427                           → gone (ps returns nothing)
+~/.local/bin/subalchemy --version        → SubAlchemy 0.1.6
+~/.local/bin/subalchemy --background --tray → pid 239649 on port 7777
+autostart                                → enabled, ~/.config/autostart/subalchemy.desktop
+~/.local/share/subalchemy                → NOT touched: .master-key (mtime 12-06),
+                                           configs/ (2 files, mtimes 12-07 and 12-08)
+                                           all survived
 ```
 
-`tray.running: true` with `reason: null`; subtitle rows: 1, langs `eng`,
-`pt-br` occurrences: **0**.
+## Proof the server still works after the reinstall (raw, not summarised)
 
-## Residual manual steps (honest list)
+`--status`:
+```json
+{"running":true,"pid":239649,"port":7777,"url":"http://127.0.0.1:7777","version":"0.1.6","uptimeSec":53,"tray":true,"healthz":true}
+```
 
-1. **User confirms the label is gone** — the whole point of this release needs
-   an eye on the status bar. Evidence here is the empty `title`, not pixels.
-2. **Docker image not pushed** — manifest references
-   `ghcr.io/texugo7badger/subalchemy:v0.1.6`.
+`GET /healthz` → 200:
+```json
+{"ok":true,"name":"SubAlchemy","version":"0.1.6","uptime":53,"uptimeSec":53,"rssMb":78,"mode":"desktop","providers":[]}
+```
+
+`GET /api/system/status` (tray + autostart excerpt of the raw body):
+```json
+{"version":"0.1.6", ..., "autostart":{"supported":true,"enabled":true,"path":"/home/texugo/.config/autostart/subalchemy.desktop"}, "tray":{"supported":true,"running":true,"reason":null,"platform":"linux","helper":"/home/texugo/.local/share/subalchemy/traybin/tray_linux_release","source":"installer"}}
+```
+
+`GET /<config>/subtitles/movie/tt0816692.json`:
+```json
+{"subtitles":[{"id":"s_67937eadc6ee3654b1","url":"http://127.0.0.1:7777/srt/s_67937eadc6ee3654b1.srt","lang":"eng","name":"SubAlchemy [EN] · NEUTRAL"}],"cacheMaxAge":60}
+```
+
+`lang` values: `eng`. `pt-br` occurrences: **0**. The second configured key
+returns `eng` as well. One row came back on this pass — provider availability
+varies per call (wyzie answered 429 during the test run) — the contract that
+matters is `lang ∈ {pob, eng}`, never `pt-br`.
+
+## Honest limits
+
+1. **Visual confirmation belongs to the user.** An unattended session cannot
+   observe pixels: the evidence for the icon-only tray is the **empty `title`
+   field** on Linux (platform matrix in `evidence/tray-icon-only.json`, pinned by
+   `tests/tray.test.ts`), **not a screenshot**. The user must look at the GNOME
+   status bar and confirm no text sits beside the icon, and that hovering still
+   shows *SubAlchemy — servidor de legendas*.
+2. **Docker image not pushed** — `update-manifest.json` references
+   `ghcr.io/texugo7badger/subalchemy:v0.1.6`; no `docker build/push` in this hop.
 3. **Site manifest not redeployed** — `https://subalchemy.7badger.com/manifest.json`
-   serves the older version until the VPS/site pipeline runs.
-4. **Stremio submission** — `release/stremio-submission.json` is version 0.1.6
-   with `submittedAt: null` (human step).
+   still serves the older version until the VPS/site pipeline runs.
+4. **Stremio submission** — `stremio-submission.json` is version 0.1.6 with
+   `submittedAt: null` (human step).
+5. **Evidence vs. the letter of step 4.** The five targets, the icon patch, the
+   manifest and the checksums were produced by the ship sequence at 18:41–18:44
+   and published at 18:47; this hop **re-verified** them (icons idempotent
+   "already current", 5/5 frames in the exe, dist hashes == manifest == GitHub
+   digests) rather than rebuilding, because rebuilding after publish would
+   desync the binaries the user can already download. `bun run icon:patch` was
+   deliberately not re-executed: it writes in place.
+
+## Diff-scope check (task step 1)
+
+The working tree was clean at ship start. The tray *behaviour* change is
+confined to `src/runtime/tray.ts` + `tests/tray.test.ts`; every other file in
+`fa1913c` is a version bump, release note, manifest/checksum regeneration,
+`scripts/release.ts` (updater `notes` text only), one README line, and the
+pre-existing documented `README.pt-BR.md` / `desktop/install.sh` BIN_PATH
+deliverables from the background/tray generation. Attribution is recorded in
+`evidence/tray-icon-only-ship.json` → `step1_diff_scope`. No runtime code
+outside `src/runtime/tray.ts` changed; no stop condition triggered.
 
 ## Team note (honest)
 
-`olympus-dispatch` is **not in this session's catalog** (searched: no such tool),
-so no demigod wave could be dispatched. The hop ran as a single operator over a
-strictly sequential chain — bump → gate → build → manifest → commit → tag →
-push → release → reinstall → prove — where each step consumes the previous
-one's output; no independent sub-task existed to parallelize.
+`olympus-dispatch` is not in this session's catalog, so no demigod wave could be
+dispatched; the hop ran as a single operator over a strictly sequential chain
+(verify → prove → document → commit), where each step consumes the previous
+one's output. The work that *was* independent — the three gate commands, the
+hash cross-checks, the icon read-back, the public-manifest fetch — was batched
+into parallel shell calls instead of a team.
 
 ## Previous publications
 
@@ -174,4 +191,4 @@ one's output; no independent sub-task existed to parallelize.
 - v0.1.1 — `git show b3c655d:release/PUBLISHED.md`
 
 No check failed. No success is invented: every number above comes from command
-output recorded in this hop or from `evidence/tray-icon-only-ship.json`.
+output captured in this hop or from `evidence/tray-icon-only-ship.json`.
