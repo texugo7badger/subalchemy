@@ -10,7 +10,7 @@ export const APP_NAME = 'SubAlchemy';
 export const ADDON_ID = 'org.subalchemy.addon';
 /** OS-visible process identity. Linux: /proc comm; Windows: subalchemy.exe. */
 export const PROCESS_NAME = 'subalchemy';
-export const VERSION = '0.1.3';
+export const VERSION = '0.1.5';
 export const USER_AGENT = `SubAlchemy/${VERSION}`;
 
 /** Base hosts only; paths live in the provider adapters (later hops). */

@@ -1,252 +1,217 @@
+#!/usr/bin/env bun
 /**
- * Deterministic icon builder for SubAlchemy.
+ * make-icons.ts — build the SubAlchemy desktop icon set from the brand mark.
  *
- * Renders public/assets/logo.svg (THE brand: the gold-rimmed cauldron badge)
- * at every size the desktop integrations need, then packages them as:
+ * Source of truth: public/assets/logo.svg — the gold-rimmed cauldron badge.
+ * This is THE brand; no second logo is ever invented here.
  *
- *   desktop/icons/icon-{16..512}.png   — raw PNGs
- *   desktop/icons/icon.ico             — PNG-in-ICO (16/32/48/64/256)
- *   desktop/icons/icon.icns            — PNG chunks (ic07..ic12)
+ * Outputs (all under desktop/icons/):
+ *   icon-{16,32,48,64,128,192,256,512}.png
+ *   icon.ico   PNG-in-ICO container — 16/32/48/64/256, pure-TS writer
+ *   icon.icns  PNG chunks — ic07/ic08/ic09/ic10/ic11/ic12, pure-TS writer
  *
- * Renderer: @resvg/resvg-js. If it cannot be loaded (native module missing
- * for this platform) we fall back to sharp. `renderer` in the console output
- * and in evidence/icons-install.json records which one was actually used.
+ * Renderer: @resvg/resvg-js when it loads; sharp is the recorded fallback.
+ * Neither the ICO nor the ICNS writer uses a native tool — both are pure TS.
  *
- * The ICO and ICNS writers are pure TypeScript — no native tool, no `sips`,
- * no ImageMagick — so the same command produces byte-identical containers on
- * Linux, macOS and Windows. Idempotent: re-running overwrites the same files
- * with the same bytes (PNG encoding is deterministic for a fixed input and
- * fixed encoder settings).
+ * Deterministic and idempotent: the same SVG yields byte-identical outputs,
+ * and re-running leaves already-correct files untouched (mtime preserved).
  *
  * Usage:  bun run scripts/make-icons.ts        (or: bun run icons)
  */
 
-import { mkdirSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 
-const ROOT = resolve(import.meta.dir, '..');
+const ROOT = join(import.meta.dir, '..');
 const SRC_SVG = join(ROOT, 'public', 'assets', 'logo.svg');
 const OUT_DIR = join(ROOT, 'desktop', 'icons');
 
-/** Sizes rendered to PNG (and used by the installers / app bundle). */
-const PNG_SIZES = [16, 32, 48, 64, 128, 192, 256, 512] as const;
+/** Committed PNG sizes. */
+const SIZES = [16, 32, 48, 64, 128, 192, 256, 512] as const;
 
-/** ICO directory entries: pixel sizes inside the container. */
+/** Sizes written into icon.ico (PNG payloads). */
 const ICO_SIZES = [16, 32, 48, 64, 256] as const;
 
 /**
- * ICNS chunk types → source pixel size.
- * ic07 128, ic08 256, ic09 512, ic10 1024, ic11 16x16@2x (32), ic12 32x32@2x (64).
+ * icon.icns chunk map. ic11/ic12 are the Retina pairs: 16x16@2x renders at
+ * 32px and 32x32@2x renders at 64px — the type name is the logical size.
+ * ic10 (1024) is rendered in memory only; it is not a committed PNG.
  */
-const ICNS_CHUNKS: ReadonlyArray<readonly [string, number]> = [
-  ['ic07', 128],
-  ['ic08', 256],
-  ['ic09', 512],
-  ['ic10', 1024],
-  ['ic11', 32],
-  ['ic12', 64],
+const ICNS_CHUNKS: ReadonlyArray<{ type: string; px: number }> = [
+  { type: 'ic11', px: 32 },
+  { type: 'ic12', px: 64 },
+  { type: 'ic07', px: 128 },
+  { type: 'ic08', px: 256 },
+  { type: 'ic09', px: 512 },
+  { type: 'ic10', px: 1024 },
 ];
 
-// ---------------------------------------------------------------------------
-// Renderer abstraction: resvg first, sharp as fallback.
-// ---------------------------------------------------------------------------
+type Renderer = {
+  name: string;
+  render: (svg: string, px: number) => Promise<Buffer>;
+};
 
-interface Renderer {
-  name: 'resvg' | 'sharp';
-  render(svg: Buffer, size: number): Promise<Buffer>;
-}
-
-async function loadResvg(): Promise<Renderer | null> {
-  try {
-    const mod: any = await import('@resvg/resvg-js');
-    const { Resvg } = mod?.default ?? mod;
-    if (typeof Resvg !== 'function') return null;
-    return {
-      name: 'resvg',
-      async render(svg, size) {
-        const r = new Resvg(svg.toString('utf8'), {
-          fitTo: { mode: 'width', value: size },
-          font: { loadSystemFonts: true, defaultFontFamily: 'sans-serif' },
-          background: 'rgba(0,0,0,0)',
-        });
-        const png = r.render().asPng();
-        return Buffer.from(png);
-      },
-    };
-  } catch {
-    return null;
-  }
-}
-
-async function loadSharp(): Promise<Renderer | null> {
-  try {
-    // sharp is an optional runtime fallback (not a dependency): indirect
-    // specifier so tsc doesn't try to resolve a module that may not exist.
-    const sharpSpecifier = 'sharp';
-    const mod: any = await import(sharpSpecifier);
-    const sharp = mod?.default ?? mod;
-    if (typeof sharp !== 'function') return null;
-    return {
-      name: 'sharp',
-      async render(svg, size) {
-        const png = await sharp(svg, { density: 300 })
-          .resize(size, size, { fit: 'contain', background: { r: 0, g: 0, b: 0, alpha: 0 } })
-          .png({ compressionLevel: 9, effort: 7, adaptiveFiltering: false })
-          .toBuffer();
-        return Buffer.from(png);
-      },
-    };
-  } catch {
-    return null;
-  }
-}
-
+/** Prefer resvg (pure WASM/native-free raster of SVG); fall back to sharp. */
 async function loadRenderer(): Promise<Renderer> {
-  const resvg = await loadResvg();
-  if (resvg) return resvg;
-  const sharp = await loadSharp();
-  if (sharp) return sharp;
-  throw new Error(
-    'Nenhum renderer SVG disponível: instale @resvg/resvg-js (preferido) ou sharp.',
-  );
+  try {
+    const mod = await import('@resvg/resvg-js');
+    const { Resvg } = mod as unknown as {
+      Resvg: new (
+        svg: string,
+        opts: { fitTo: { mode: 'width'; value: number } },
+      ) => { render: () => { asPng: () => Uint8Array } };
+    };
+    return {
+      name: '@resvg/resvg-js',
+      render: async (svg, px) => {
+        const resvg = new Resvg(svg, { fitTo: { mode: 'width', value: px } });
+        return Buffer.from(resvg.render().asPng());
+      },
+    };
+  } catch (resvgErr) {
+    try {
+      // sharp is an OPTIONAL fallback, not a dependency. A variable specifier
+      // keeps TypeScript from resolving a package that is intentionally absent
+      // and keeps cross-compilation free of a second native renderer.
+      const specifier = ['sh', 'arp'].join('');
+      const mod = (await import(specifier)) as { default?: unknown };
+      const sharp = mod.default as (
+        input: Buffer,
+      ) => {
+        resize: (w: number, h: number) => { png: () => { toBuffer: () => Promise<Buffer> } };
+      };
+      return {
+        name: 'sharp',
+        render: async (svg, px) =>
+          sharp(Buffer.from(svg)).resize(px, px).png().toBuffer(),
+      };
+    } catch (sharpErr) {
+      throw new Error(
+        'neither @resvg/resvg-js nor sharp could be loaded — ' +
+          `resvg: ${String(resvgErr)}; sharp: ${String(sharpErr)}`,
+      );
+    }
+  }
 }
-
-// ---------------------------------------------------------------------------
-// Pure-TS PNG-in-ICO writer.
-// ---------------------------------------------------------------------------
 
 /**
- * ICONDIR (6 bytes) + ICONDIRENTRY (16 bytes each) + PNG payloads.
- * width/height are 0 when the edge is 256 (per the ICO spec).
+ * PNG-in-ICO container. ICONDIR (6 bytes) + N × ICONDIRENTRY (16 bytes) +
+ * concatenated PNG payloads. Width/height bytes are 0 for 256 per spec.
+ * Pure TS — no native tool, no external CLI.
  */
-function buildIco(entries: ReadonlyArray<{ size: number; png: Buffer }>): Buffer {
+function writeIco(entries: ReadonlyArray<{ size: number; png: Buffer }>): Buffer {
   const count = entries.length;
-  const headerSize = 6 + 16 * count;
-  const offsets: number[] = [];
-  let cursor = headerSize;
-  for (const e of entries) {
-    offsets.push(cursor);
-    cursor += e.png.length;
+  const dirBytes = 6 + 16 * count;
+
+  let offset = dirBytes;
+  const dirs: Buffer[] = [];
+  const payloads: Buffer[] = [];
+
+  for (const entry of entries) {
+    const dir = Buffer.alloc(16);
+    const dim = entry.size >= 256 ? 0 : entry.size;
+    dir.writeUInt8(dim, 0); // bWidth
+    dir.writeUInt8(dim, 1); // bHeight
+    dir.writeUInt8(0, 2); // bColorCount (0 = truecolor)
+    dir.writeUInt8(0, 3); // bReserved
+    dir.writeUInt16LE(1, 4); // wPlanes
+    dir.writeUInt16LE(32, 6); // wBitCount
+    dir.writeUInt32LE(entry.png.length, 8); // dwBytesInRes
+    dir.writeUInt32LE(offset, 12); // dwImageOffset
+    dirs.push(dir);
+    payloads.push(entry.png);
+    offset += entry.png.length;
   }
 
-  const out = Buffer.alloc(cursor);
-  out.writeUInt16LE(0, 0); // reserved
-  out.writeUInt16LE(1, 2); // type: icon
-  out.writeUInt16LE(count, 4);
+  const header = Buffer.alloc(6);
+  header.writeUInt16LE(0, 0); // reserved
+  header.writeUInt16LE(1, 2); // type = icon
+  header.writeUInt16LE(count, 4);
 
-  entries.forEach((e, i) => {
-    const base = 6 + 16 * i;
-    out.writeUInt8(e.size >= 256 ? 0 : e.size, base + 0); // width
-    out.writeUInt8(e.size >= 256 ? 0 : e.size, base + 1); // height
-    out.writeUInt8(0, base + 2); // palette size (0 — no palette)
-    out.writeUInt8(0, base + 3); // reserved
-    out.writeUInt16LE(1, base + 4); // color planes
-    out.writeUInt16LE(32, base + 6); // bits per pixel
-    out.writeUInt32LE(e.png.length, base + 8); // bytes in res
-    out.writeUInt32LE(offsets[i]!, base + 12); // offset
-    e.png.copy(out, offsets[i]!);
+  return Buffer.concat([header, ...dirs, ...payloads]);
+}
+
+/**
+ * ICNS container: 'icns' + total length, then per-chunk type + length + PNG.
+ * Pure TS — no iconutil, no native tool.
+ */
+function writeIcns(entries: ReadonlyArray<{ type: string; png: Buffer }>): Buffer {
+  const chunks = entries.map((entry) => {
+    const head = Buffer.alloc(8);
+    head.write(entry.type, 0, 'ascii');
+    head.writeUInt32LE(8 + entry.png.length, 4);
+    return Buffer.concat([head, entry.png]);
   });
 
-  return out;
+  const body = Buffer.concat(chunks);
+  const header = Buffer.alloc(8);
+  header.write('icns', 0, 'ascii');
+  header.writeUInt32LE(8 + body.length, 4);
+
+  return Buffer.concat([header, body]);
 }
 
-// ---------------------------------------------------------------------------
-// Pure-TS ICNS writer (PNG payloads — ic07..ic12).
-// ---------------------------------------------------------------------------
-
-/**
- * "icns" magic + total length + [type(4) + length(4) + payload] chunks.
- * Every chunk length includes its own 8-byte header, as the format requires.
- */
-function buildIcns(chunks: ReadonlyArray<{ type: string; png: Buffer }>): Buffer {
-  const total = 8 + chunks.reduce((sum, c) => sum + 8 + c.png.length, 0);
-  const out = Buffer.alloc(total);
-  out.write('icns', 0, 'ascii');
-  out.writeUInt32BE(total, 4);
-
-  let cursor = 8;
-  for (const c of chunks) {
-    const len = 8 + c.png.length;
-    out.write(c.type, cursor, 'ascii');
-    out.writeUInt32BE(len, cursor + 4);
-    c.png.copy(out, cursor + 8);
-    cursor += len;
+/** Write only when bytes differ — keeps re-runs idempotent. */
+function put(path: string, data: Buffer, written: string[]): void {
+  if (existsSync(path)) {
+    const current = readFileSync(path);
+    if (current.length === data.length && current.equals(data)) return;
   }
-  return out;
+  writeFileSync(path, data);
+  written.push(`${path.replace(`${ROOT}/`, '')} (${data.length} B)`);
 }
-
-// ---------------------------------------------------------------------------
-// Main
-// ---------------------------------------------------------------------------
 
 async function main(): Promise<void> {
   if (!existsSync(SRC_SVG)) {
-    throw new Error(`SVG de origem não encontrado: ${SRC_SVG}`);
+    throw new Error(`brand SVG not found: ${SRC_SVG}`);
   }
-
-  const svg = readFileSync(SRC_SVG);
-  if (!svg.includes('SubAlchemy')) {
-    // Guard against accidentally pointing the builder at the wrong asset.
-    throw new Error(`${SRC_SVG} não parece ser o badge SubAlchemy.`);
-  }
-
-  const renderer = await loadRenderer();
   mkdirSync(OUT_DIR, { recursive: true });
 
-  // Render the largest size first (ic10 needs 1024), then derive smaller
-  // sizes from the same renderer so the set stays visually consistent.
-  const wanted = new Set<number>([...PNG_SIZES, ...ICNS_CHUNKS.map(([, s]) => s)]);
-  const rendered = new Map<number, Buffer>();
-  for (const size of [...wanted].sort((a, b) => b - a)) {
-    rendered.set(size, await renderer.render(svg, size));
+  const svg = readFileSync(SRC_SVG, 'utf8');
+  const renderer = await loadRenderer();
+
+  // Render the union of committed PNG sizes and ICNS chunk sizes once each.
+  const needed = new Set<number>([...SIZES, ...ICNS_CHUNKS.map((c) => c.px)]);
+  const cache = new Map<number, Buffer>();
+  for (const px of [...needed].sort((a, b) => a - b)) {
+    cache.set(px, await renderer.render(svg, px));
   }
 
-  const written: Array<{ file: string; bytes: number }> = [];
-  const record = (file: string, data: Buffer) => {
-    if (data.length === 0) throw new Error(`buffer vazio: ${file}`);
-    writeFileSync(file, data);
-    written.push({ file: file.slice(ROOT.length + 1), bytes: data.length });
-  };
+  const written: string[] = [];
 
-  // 1. Raw PNGs
-  for (const size of PNG_SIZES) {
-    const png = rendered.get(size);
-    if (!png || png.length === 0) throw new Error(`PNG vazio para ${size}px`);
-    record(join(OUT_DIR, `icon-${size}.png`), png);
+  for (const size of SIZES) {
+    const png = cache.get(size);
+    if (!png || png.length === 0) throw new Error(`empty render at ${size}px`);
+    put(join(OUT_DIR, `icon-${size}.png`), png, written);
   }
 
-  // 2. icon.ico — PNG-in-ICO
-  const ico = buildIco(
+  const ico = writeIco(
     ICO_SIZES.map((size) => {
-      const png = rendered.get(size);
-      if (!png) throw new Error(`PNG ausente para ICO ${size}px`);
+      const png = cache.get(size);
+      if (!png) throw new Error(`missing ${size}px render for icon.ico`);
       return { size, png };
     }),
   );
-  if (ico.length <= 6 + 16 * ICO_SIZES.length) throw new Error('ICO malformado');
-  record(join(OUT_DIR, 'icon.ico'), ico);
+  if (ico.length <= 6 + 16 * ICO_SIZES.length) throw new Error('icon.ico has no payloads');
+  put(join(OUT_DIR, 'icon.ico'), ico, written);
 
-  // 3. icon.icns — PNG chunks
-  const icns = buildIcns(
-    ICNS_CHUNKS.map(([type, size]) => {
-      const png = rendered.get(size);
-      if (!png) throw new Error(`PNG ausente para ICNS ${type} (${size}px)`);
+  const icns = writeIcns(
+    ICNS_CHUNKS.map(({ type, px }) => {
+      const png = cache.get(px);
+      if (!png) throw new Error(`missing ${px}px render for icon.icns`);
       return { type, png };
     }),
   );
-  if (icns.toString('ascii', 0, 4) !== 'icns') throw new Error('ICNS malformado');
-  record(join(OUT_DIR, 'icon.icns'), icns);
+  if (icns.length <= 8) throw new Error('icon.icns has no chunks');
+  put(join(OUT_DIR, 'icon.icns'), icns, written);
 
-  // Console summary (the evidence file is written by the caller/verify step,
-  // but the numbers are printed here so a bare run is already auditable).
-  console.log(`renderer: ${renderer.name}`);
-  for (const w of written) {
-    console.log(`  ${w.file}  ${w.bytes} bytes`);
-  }
-  console.log(`ok: ${written.length} arquivos em desktop/icons/`);
+  process.stdout.write(
+    `renderer: ${renderer.name}\n` +
+      `sizes: ${SIZES.join(', ')}\n` +
+      `ico: ${ICO_SIZES.join('/')} (${ico.length} B)\n` +
+      `icns: ${ICNS_CHUNKS.map((c) => c.type).join('/')} (${icns.length} B)\n` +
+      (written.length === 0 ? 'all outputs already current\n' : written.join('\n') + '\n'),
+  );
 }
 
-main().catch((err) => {
-  console.error(err instanceof Error ? err.message : String(err));
-  process.exitCode = 1;
-});
+await main();

@@ -2,8 +2,11 @@
  * Kitsu metadata — canonical anime title. Standalone module, NOT a Provider.
  *
  * Spec surface:
- *  - `fetchKitsu(id, opts?)` → title or null: strips a leading `kitsu:`
- *    prefix, GETs https://kitsu.io/api/edge/anime/<id> (JSON:API body) via
+ *  - `bareKitsuId(id)` → numeric id or null: accepts bare digits, `kitsu:<id>`,
+ *    legacy `kitsu-<id>` and Stremio's `kitsu:<id>[:<season>]:<episode>` forms,
+ *    rejecting anything whose id segment is not 1–10 digits;
+ *  - `fetchKitsu(id, opts?)` → title or null: normalizes the id via
+ *    `bareKitsuId`, GETs https://kitsu.io/api/edge/anime/<id> (JSON:API body) via
  *    base's retrying fetch (spec: `fetchWithRetry` imported from
  *    '../providers/base' — base exports that contract as `request`), then
  *    returns `canonicalTitle ?? titles.en ?? titles.en_jp ?? null`;
@@ -63,6 +66,22 @@ function cacheSet(key: string, value: string): void {
 }
 
 /**
+ * Normalize any Stremio/Kitsu id shape to the bare numeric anime id:
+ * `1555`, `kitsu:1555`, legacy `kitsu-1555`, and Stremio's series forms
+ * `kitsu:1555:1` / `kitsu:1555:1:1`. Returns null (never throws) when the
+ * id segment is not 1–10 digits.
+ */
+export function bareKitsuId(id: string): string | null {
+  const trimmed = id.trim();
+  const withoutPrefix = /^kitsu[-:]/i.test(trimmed)
+    ? trimmed.replace(/^kitsu[-:]/i, '')
+    : trimmed;
+  const head = withoutPrefix.split(/[:\-]/)[0] ?? '';
+  const bare = head.trim();
+  return /^\d{1,10}$/.test(bare) ? bare : null;
+}
+
+/**
  * Canonical title for a Kitsu anime id, or null on any failure.
  * Never throws; never logs the response body.
  */
@@ -71,9 +90,9 @@ export async function fetchKitsu(
   opts: KitsuFetchOptions = {},
 ): Promise<string | null> {
   // Stremio catalog ids arrive as "kitsu:42"; the API path wants bare digits.
-  const bare = id.trim().replace(/^kitsu:/i, '').trim();
+  const bare = bareKitsuId(id);
   // Kitsu anime ids are numeric; anything else is a failure, not a request.
-  if (!/^\d+$/.test(bare)) return null;
+  if (!bare) return null;
 
   const cached = cache.get(bare);
   if (cached && Date.now() - cached.at < CACHE_TTL_MS) return cached.value;

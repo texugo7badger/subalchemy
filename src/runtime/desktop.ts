@@ -14,9 +14,17 @@ import { createLogger } from '../logging/logger';
 import { createApp } from '../server';
 import type { AppEnv, AppMeta, RuntimeMode } from '../types';
 import { disable as disableAutostart, enable as enableAutostart, status as autostartStatus } from './autostart';
+import {
+  attachBackgroundLogging,
+  isBackgroundChild,
+  removePidRecord,
+  runBackgroundCommand,
+  writePidRecord,
+} from './background';
 import { resolveLan } from './lan';
 import { openBrowser } from './openBrowser';
 import { acquireLock, releaseLock, writeLock, type Lock } from './singleInstance';
+import { startTray, type TrayHandle } from './tray';
 
 interface CliOptions {
   help: boolean;
@@ -32,6 +40,13 @@ interface CliOptions {
   noAutostart: boolean;
   autostartStatus: boolean;
   installPath?: string;
+  background: boolean;
+  foreground: boolean;
+  tray: boolean;
+  noTray: boolean;
+  open: boolean;
+  stop: boolean;
+  status: boolean;
 }
 
 const GOLD = '\x1b[38;2;240;180;41m';
@@ -56,6 +71,13 @@ export function usage(): string {
     '  --no-open         Não abre o navegador automaticamente',
     '  --server          Modo servidor (VPS/Docker): sem navegador, OS legado off',
     '  --data-dir <dir>  Diretório de dados (config, lock, cache)',
+    '  --background      Inicia escondido em segundo plano e imprime {pid,port,url,log}',
+    '  --foreground      Roda no terminal atual (padrão, compatível com versões antigas)',
+    '  --tray            Mostra o ícone na bandeja do sistema enquanto roda',
+    '  --no-tray         Nunca mostra ícone na bandeja',
+    '  --open            Abre /configure no navegador (inicia em background se preciso)',
+    '  --status          Estado da instância em JSON (saída 0 rodando, 3 parado)',
+    '  --stop            Encerra a instância registrada no PID file e imprime JSON',
     '  --autostart       Ativa iniciar com o PC (opt-in, desligado por padrão) e sai',
     '  --no-autostart    Desativa iniciar com o PC e sai',
     '  --autostart-status  Mostra o estado do autostart em JSON e sai',
@@ -79,6 +101,13 @@ export function parseArgs(argv: string[]): CliOptions {
     autostart: false,
     noAutostart: false,
     autostartStatus: false,
+    background: false,
+    foreground: false,
+    tray: false,
+    noTray: false,
+    open: false,
+    stop: false,
+    status: false,
   };
 
   for (let i = 0; i < argv.length; i += 1) {
@@ -112,6 +141,27 @@ export function parseArgs(argv: string[]): CliOptions {
         break;
       case '--autostart-status':
         opts.autostartStatus = true;
+        break;
+      case '--background':
+        opts.background = true;
+        break;
+      case '--foreground':
+        opts.foreground = true;
+        break;
+      case '--tray':
+        opts.tray = true;
+        break;
+      case '--no-tray':
+        opts.noTray = true;
+        break;
+      case '--open':
+        opts.open = true;
+        break;
+      case '--stop':
+        opts.stop = true;
+        break;
+      case '--status':
+        opts.status = true;
         break;
       case '--install-path': {
         const raw = argv[++i];
@@ -149,6 +199,10 @@ export function parseArgs(argv: string[]): CliOptions {
   const autostartModes = [opts.autostart, opts.noAutostart, opts.autostartStatus].filter(Boolean).length;
   if (autostartModes > 1) {
     throw new Error('Use apenas um de --autostart, --no-autostart, --autostart-status.');
+  }
+  if (opts.tray && opts.noTray) throw new Error('Use --tray ou --no-tray, não ambos.');
+  if (opts.background && opts.foreground) {
+    throw new Error('Use --background ou --foreground, não ambos.');
   }
   return opts;
 }
@@ -283,6 +337,27 @@ export async function runCli(argv: string[]): Promise<void> {
     openBrowser: baseEnv.openBrowser && baseEnv.mode === 'desktop',
   };
 
+  // A detached child has no terminal: send banner/log output to the rotating
+  // file before anything writes. The parent never sets BACKGROUND_ENV.
+  if (isBackgroundChild()) attachBackgroundLogging(env.dataDir);
+
+  // Launcher/inspection commands run without binding, without the lock.
+  if (cli.background || cli.status || cli.stop || cli.open) {
+    const code = await runBackgroundCommand({
+      background: cli.background,
+      foreground: cli.foreground,
+      tray: cli.tray,
+      noTray: cli.noTray,
+      open: cli.open,
+      stop: cli.stop,
+      status: cli.status,
+      noOpen: cli.noOpen,
+      localOnly: cli.localOnly,
+      env,
+    });
+    process.exit(code);
+  }
+
   const logger = createLogger(env.logLevel);
   const mode: RuntimeMode = env.mode;
 
@@ -319,11 +394,22 @@ export async function runCli(argv: string[]): Promise<void> {
   // Record the real port for stale-lock diagnostics on the next boot.
   writeLock(lock, { port: boundPort, mode });
 
+  // PID file is written before the tray: `--status` must work even when the
+  // tray helper is missing or slow. The tray bit is refreshed once it is up.
+  writePidRecord(env.dataDir, {
+    pid: process.pid,
+    port: boundPort,
+    startedAt: new Date(meta.startedAt).toISOString(),
+    version: VERSION,
+    tray: false,
+  });
+
   printBanner(env, boundPort, meta.runtime);
   warnPublicNetworkOnce(env, boundPort);
 
-  if (env.openBrowser) openBrowser(`http://localhost:${boundPort}/configure`);
-
+  // One shutdown path for Ctrl+C, SIGTERM and the tray "Sair" item: close the
+  // HTTP server, flush config, drop the icon, clear the PID file and lock.
+  let tray: TrayHandle | null = null;
   let closing = false;
   const shutdown = (signal: string): void => {
     if (closing) return;
@@ -336,14 +422,43 @@ export async function runCli(argv: string[]): Promise<void> {
       // Shutdown must not crash on a failed write.
     }
     try {
+      tray?.stop();
+    } catch {
+      // Tray teardown is best effort.
+    }
+    try {
       server.stop();
     } catch {
       // Already closed.
     }
+    removePidRecord(env.dataDir, process.pid);
     releaseLock(lock);
     process.exit(0);
   };
 
   process.on('SIGINT', () => shutdown('SIGINT'));
   process.on('SIGTERM', () => shutdown('SIGTERM'));
+
+  if (cli.tray && !cli.noTray && env.mode === 'desktop') {
+    // Never fatal: a missing helper / headless host / GNOME without
+    // appindicator degrades to a logged reason and the server keeps serving.
+    tray = await startTray({
+      port: boundPort,
+      dataDir: env.dataDir,
+      info: (message) => logger.info('tray', { message }),
+      warn: (message) => logger.warn('tray', { message }),
+      onQuit: () => shutdown('tray'),
+    });
+    if (tray.status.running) {
+      writePidRecord(env.dataDir, {
+        pid: process.pid,
+        port: boundPort,
+        startedAt: new Date(meta.startedAt).toISOString(),
+        version: VERSION,
+        tray: true,
+      });
+    }
+  }
+
+  if (env.openBrowser) openBrowser(`http://localhost:${boundPort}/configure`);
 }

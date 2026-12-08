@@ -2,9 +2,13 @@
 /**
  * SubAlchemy entrypoint.
  *
- * Foreground local server only: no tray, no service, no daemon. All runtime
- * behavior (bind, port fallback, single-instance lock, banner, browser) lives
- * in src/runtime/desktop.ts — this file is just the wire.
+ * Two lives, one binary:
+ *  - foreground (default): the process IS the server — bind, port fallback,
+ *    single-instance lock, banner, browser — all in src/runtime/desktop.ts.
+ *  - launcher (`--background`, `--status`, `--stop`, `--open`): a short-lived
+ *    parent that re-execs this binary detached and hands the terminal back.
+ *    The hidden child writes DATA_DIR/subalchemy.pid + logs, optionally shows
+ *    a tray icon, and keeps serving Stremio/TV while no window exists.
  *
  * The same binary serves the addon to Stremio/TV over LAN on desktop and runs
  * as a plain container process on a VPS (mode=server).

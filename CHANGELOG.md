@@ -2,6 +2,59 @@
 
 Datas em formato ISO (AAAA-MM-DD). Estrutura inspirada em Keep a Changelog.
 
+## [0.1.5] - 2026-12-08
+
+Duas mudanças que o usuário sente na hora: a legenda volta a aparecer no
+Stremio e o app passa a ser um programa de desktop de verdade (bandeja,
+segundo plano, autostart opt-in, autoatualização). Esta é a geração de
+background/tray que nunca havia sido publicada.
+
+### Adicionado
+
+- **Programa de desktop com ícone na bandeja (status bar).** O app roda em
+  segundo plano (`--background --tray --no-open`), abre e fecha pelo menu da
+  bandeja e não deixa porta presa ao encerrar. O helper de bandeja
+  (`systray2`) vai embutido no binário via `src/generated/tray.ts` para
+  Linux, macOS e Windows; em host sem `libappindicator` degrada de forma
+  honesta (servidor continua servindo, motivo registrado).
+- **Autostart opt-in.** O toggle em *Sistema* liga/desliga "iniciar com o
+  PC"; padrão desligado, desligar remove o arquivo de autostart.
+- **Autoatualização segura.** Consulta
+  `releases/latest/download/update-manifest.json`, baixa o binário da
+  plataforma, confere o SHA-256, recusa URL não-HTTPS e só troca o binário
+  com confirmação (rollback documentado).
+- **Ícone do app em todo SO.** `icon.ico` (Windows, cunhado no PE e lido de
+  volta), `icon.icns` (macOS) e PNGs 16–512 px (Linux).
+
+### Corrigido
+
+- **As legendas passam a usar os códigos de idioma nativos do Stremio
+  (`pob`, `eng`), restaurando a auto-seleção no PC e na TV.** O addon emitia
+  BCP-47 (`pt-br`, `en`) no campo `lang` de cada linha de legenda. O Stremio
+  compara esse campo com a tabela de idiomas dele (`pob`, `eng`, `spa`, …) e
+  com `settings.subtitlesLanguage = "pob"`; `pt-br` nunca casava, então a
+  legenda encontrada não chegava ao player. `src/routes/subtitles.ts` e o
+  autoteste em `src/routes/system.ts` agora usam `stremioLang()`
+  (`src/matching/languages.ts`), incluindo `ptg` → `por` (o `por` do Stremio
+  é o português europeu, `ietf: pt-PT`).
+- **Requisições aos provedores permanecem em ISO 639-1** (`pt-br`, `en`):
+  `src/providers/wyzie.ts` e `src/providers/subdl.ts` não mudaram; o contrato
+  upstream é outro e está pinado por teste de regressão.
+
+### Adicionado (testes)
+
+- `tests/stremio-lang.test.ts` — mapeamento `stremioLang`, cobertura de todos
+  os `SUPPORTED_LANGUAGES`, resposta configurada sem `pt-br`/hífen e
+  regressão dos query strings dos provedores.
+
+### Verificado
+
+- `bun run typecheck` limpo · `bun test` verde · `bun run scripts/verify.ts`
+  passa.
+- Build desktop 5/5 · `release/update-manifest.json` e `release/checksums.txt`
+  regenerados a partir dos binários reais · smoke do linux-x64 servindo
+  `lang: pob/eng` · evidência em `evidence/release-0.1.5.json`.
+
 ## [0.1.3] - 2026-12-07
 
 Geração funcional: a legenda precisa **aparecer na TV, sem chave e rápido**.

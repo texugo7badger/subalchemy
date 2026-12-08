@@ -18,7 +18,7 @@ import { APP_NAME } from '../config/constants';
 import { resolveAllowLegacy } from '../config/userConfig';
 import { convertToSrt, type ConvertResult } from '../converters';
 import { applySelect, languageMatches } from '../matching';
-import { capRequestedLanguages, iso6391 } from '../matching/languages';
+import { capRequestedLanguages, iso6391, stremioLang } from '../matching/languages';
 import type { MatchCandidate } from '../matching/score';
 import { getCinemetaMeta } from '../meta/cinemeta';
 import { getKitsuTitle } from '../meta/kitsu';
@@ -129,6 +129,7 @@ function toIndex(raw: string | undefined): number | undefined {
   return Number.isInteger(value) && value >= 0 && value <= 9_999 ? value : undefined;
 }
 
+/** Exported for tests: parse a Stremio id into IMDb/Kitsu + season/episode. */
 export function parseMediaId(type: MediaType, id: string): ParsedMediaId | null {
   const imdb = IMDB_RE.exec(id);
   if (imdb) {
@@ -427,7 +428,7 @@ async function handleSubtitles(
         firstCueMs: convertedItem.meta.firstCueMs,
         sourceFormat: convertedItem.meta.sourceFormat,
       });
-      const lang = iso6391(selected.language);
+      const lang = stremioLang(selected.language);
       subtitles.push({
         id: stored.id,
         url: `${baseUrl}/srt/${stored.id}.srt`,

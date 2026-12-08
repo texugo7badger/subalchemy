@@ -23,13 +23,13 @@
  */
 
 import { arch as osArch, platform as osPlatform, release as osRelease, type as osType } from 'node:os';
-import { basename } from 'node:path';
+import { basename, join } from 'node:path';
 import type { Context } from 'hono';
 import type { AppHono, RouteDeps } from '../app';
 import { PROCESS_NAME, VERSION } from '../config/constants';
 import { resolveAllowLegacy } from '../config/userConfig';
 import { convertToSrt } from '../converters';
-import { capRequestedLanguages, getLanguageName, iso6391 } from '../matching/languages';
+import { capRequestedLanguages, getLanguageName, stremioLang } from '../matching/languages';
 import { getCinemetaMeta } from '../meta/cinemeta';
 import { getKitsuTitle } from '../meta/kitsu';
 import { createProviderManager } from '../providers';
@@ -50,6 +50,18 @@ import {
   getAutostartStatus,
   type AutostartResult,
 } from '../runtime/autostart';
+import { getTrayStatus, type TrayStatus } from '../runtime/tray';
+import { isBackgroundChild, logDir, removePidRecord } from '../runtime/background';
+import {
+  applyUpdate,
+  checkForUpdate,
+  downloadUpdate,
+  getUpdateStatus,
+  startAutoUpdate,
+} from '../runtime/updater';
+import { createLogger } from '../logging/logger';
+
+const logger = createLogger('warn', { ns: 'routes/system' });
 
 /** Canonical process identity; applied by src/runtime/processName.ts. */
 export { PROCESS_NAME };
@@ -58,6 +70,7 @@ const BYTES_PER_MB = 1_048_576;
 const SELFTEST_ID_MAX = 200;
 const SELFTEST_SAMPLE_MAX = 5;
 const SELFTEST_LABEL_MAX = 120;
+const UPDATE_INSTALL_WINDOW_MS = 60_000;
 
 /** Wire shape is owned by runtime/autostart.ts; kept exported for callers. */
 export type AutostartStatus = AutostartResult;
@@ -75,12 +88,18 @@ export interface SystemStatus {
   port: number;
   host: string;
   mode: string;
+  /** True when this process is the detached background child (--background). */
+  background: boolean;
+  /** Folder holding subalchemy.log — surfaced so the UI can open/copy it. */
+  logDir: string;
   localOnly: boolean;
   baseUrl: string;
   dataDir: string;
   binaryPath: string;
   isInstalledBinary: boolean;
   autostart: AutostartStatus;
+  /** Live tray state: supported/running/reason, set by runtime/tray.ts. */
+  tray: TrayStatus;
 }
 
 /** Input handed to the (default or injected) self-test resolver. */
@@ -174,12 +193,15 @@ export async function systemStatus(env: AppEnv, meta: AppMeta): Promise<SystemSt
     port: env.port,
     host: env.host,
     mode: env.mode,
+    background: isBackgroundChild(),
+    logDir: logDir(env.dataDir),
     localOnly: isLoopbackHost(env.host),
     baseUrl: baseUrlFor(env),
     dataDir: env.dataDir,
     binaryPath: process.execPath,
     isInstalledBinary: isInstalledBinary(meta),
     autostart: getAutostartStatus(env),
+    tray: getTrayStatus(),
   };
 }
 
@@ -311,7 +333,7 @@ async function runDefaultSelfTest(
     const sample: SelfTestSample[] = found.subtitles
       .slice(0, SELFTEST_SAMPLE_MAX)
       .map((sub) => ({
-        lang: iso6391(sub.language),
+        lang: stremioLang(sub.language),
         name: safeLabel(sub.title ?? sub.release ?? sub.fileName, sub.provider),
       }));
 
@@ -404,6 +426,130 @@ export function registerSystemRoutes(
     ((input: SelfTestInput) => runDefaultSelfTest(input, env, stremio?.store));
   /** One selftest per client address at a time — protects the providers. */
   const inFlight = new Set<string>();
+  let updateInstallInFlight = false;
+  let lastInstallAttempt = 0;
+
+  const updateCheck = (force = false) => checkForUpdate({
+    currentVersion: VERSION,
+    platform: process.platform,
+    arch: process.arch,
+    force,
+  });
+
+  // Only installed desktop images self-schedule. Tests and source runs remain
+  // offline unless they explicitly call an update endpoint.
+  if (meta.runtime === 'binary' && env.mode === 'desktop') {
+    startAutoUpdate({
+      currentVersion: VERSION,
+      platform: process.platform,
+      arch: process.arch,
+      dataDir: env.dataDir,
+      mode: env.mode,
+      port: env.port,
+    });
+  }
+
+  app.get('/api/system/update', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    return c.json(await updateCheck());
+  });
+
+  app.post('/api/system/update/check', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    return c.json(await updateCheck(true));
+  });
+
+  app.get('/api/system/update/status', (c) => {
+    c.header('Cache-Control', 'no-store');
+    return c.json(getUpdateStatus());
+  });
+
+  app.post('/api/system/update/install', async (c) => {
+    c.header('Cache-Control', 'no-store');
+    const body = (await c.req.json().catch(() => null)) as { version?: unknown; confirm?: unknown } | null;
+    if (!body || body.confirm !== true || typeof body.version !== 'string' || !body.version.trim()) {
+      return c.json({ ok: false, error: 'confirmation_required', restarting: false, path: null }, 400);
+    }
+    if (env.mode === 'server') {
+      return c.json({
+        ok: false,
+        mode: 'server',
+        note: 'use docker compose pull',
+        restarting: false,
+        path: null,
+      }, 409);
+    }
+    // Never let a source/test run replace the Bun executable itself.
+    if (!isInstalledBinary(meta)) {
+      return c.json({
+        ok: false,
+        error: 'installed_binary_required',
+        restarting: false,
+        path: null,
+      }, 409);
+    }
+
+    const now = Date.now();
+    if (updateInstallInFlight || now - lastInstallAttempt < UPDATE_INSTALL_WINDOW_MS) {
+      c.header('Retry-After', '60');
+      return c.json({ ok: false, error: 'install_rate_limited', restarting: false, path: null }, 429);
+    }
+    updateInstallInFlight = true;
+    lastInstallAttempt = now;
+
+    try {
+      const checked = await updateCheck(true);
+      if (!checked.available || !checked.asset) {
+        return c.json({
+          ok: false,
+          error: checked.error ?? 'update_not_available',
+          latest: checked.latest,
+          restarting: false,
+          path: null,
+        }, checked.error ? 502 : 409);
+      }
+      if (body.version.trim() !== checked.latest) {
+        return c.json({ ok: false, error: 'version_mismatch', restarting: false, path: null }, 409);
+      }
+
+      const downloaded = await downloadUpdate(checked.asset, join(env.dataDir, 'updates'));
+      const applied = await applyUpdate(downloaded.path, {
+        version: checked.latest,
+        dataDir: env.dataDir,
+        mode: env.mode,
+        platform: process.platform,
+        currentPath: process.execPath,
+        pid: process.pid,
+        port: env.port,
+      });
+      if (!applied.ok) {
+        return c.json({
+          ok: false,
+          mode: applied.mode,
+          error: applied.error ?? 'apply_failed',
+          restarting: false,
+          path: null,
+        }, 500);
+      }
+      if (applied.restarting) {
+        const timer = setTimeout(() => process.exit(0), 300);
+        timer.unref();
+      }
+      return c.json({
+        ok: true,
+        mode: applied.mode,
+        restarting: applied.restarting,
+        path: applied.path,
+        ...(applied.note ? { note: applied.note } : {}),
+      });
+    } catch {
+      // Network errors can contain signed CDN URLs; log only a stable code.
+      logger.warn('update install failed', { error: 'update_install_failed' });
+      return c.json({ ok: false, error: 'update_install_failed', restarting: false, path: null }, 500);
+    } finally {
+      updateInstallInFlight = false;
+    }
+  });
 
   app.get('/api/system/status', async (c) => {
     c.header('Cache-Control', 'no-store');
@@ -500,5 +646,53 @@ export function registerSystemRoutes(
     }
     c.header('Cache-Control', 'no-store');
     return c.json(result);
+  });
+
+  /**
+   * Reveal the log folder in the OS file manager. Local-only convenience:
+   * it opens DATA_DIR/logs (never a URL, never a shell string — argv only).
+   * Failure returns ok:false and the UI falls back to copying the path.
+   */
+  app.post('/api/system/open-logs', (c) => {
+    const dir = logDir(env.dataDir);
+    const argv =
+      process.platform === 'darwin'
+        ? ['open', dir]
+        : process.platform === 'win32'
+          ? ['explorer', dir]
+          : ['xdg-open', dir];
+    try {
+      const proc = Bun.spawn(argv, { stdout: 'ignore', stderr: 'ignore' });
+      void proc.exited.then((code) => {
+        if (code !== 0) logger.warn('open-logs failed', { code });
+      });
+      c.header('Cache-Control', 'no-store');
+      return c.json({ ok: true, path: dir });
+    } catch {
+      c.header('Cache-Control', 'no-store');
+      return c.json({ ok: false, path: dir });
+    }
+  });
+
+  /**
+   * Graceful stop from the UI ("Parar servidor"). Contract: the response is
+   * fully written FIRST, the process exits only afterwards — the browser
+   * always receives { ok: true } and then shows "servidor encerrado".
+   * The PID file is removed so a later --status / --stop never targets a
+   * dead pid. No keys, no env, no paths in the payload.
+   */
+  app.post('/api/system/shutdown', (c) => {
+    c.header('Cache-Control', 'no-store');
+    const dataDirectory = env.dataDir;
+    const selfPid = process.pid;
+    setTimeout(() => {
+      try {
+        removePidRecord(dataDirectory, selfPid);
+      } catch {
+        // The exit itself is the contract; pid cleanup is best effort.
+      }
+      process.exit(0);
+    }, 300);
+    return c.json({ ok: true, message: 'shutdown scheduled' });
   });
 }

@@ -1,53 +1,81 @@
 # Instalação — SubAlchemy
 
-O SubAlchemy é um **servidor local de legendas em primeiro plano**: sem tray,
-sem serviço, sem daemon. Você inicia o binário, ele roda até o Ctrl+C, e TV +
-Stremio o usam pela rede local. Este documento cobre Windows, macOS, Linux,
-os passos de LAN/TV, o firewall, como parar e onde ficam os dados.
+O SubAlchemy é um **app de bandeja**: você abre uma vez, ele roda escondido em
+segundo plano com um ícone na bandeja/menu bar, e TV + Stremio continuam usando
+o servidor pela rede local **mesmo com todas as janelas fechadas**. Nenhum
+terminal fica aberto. Este documento cobre Windows, macOS, Linux, LAN/TV,
+firewall, como abrir/parar e onde ficam os dados.
 
 ## Windows
 
-1. Baixe `subalchemy-windows-x64.exe` da [release](https://github.com/texugo7badger/subalchemy/releases)
-   (ou rode `powershell -ExecutionPolicy Bypass -File desktop\install.ps1`,
-   que instala em `%LOCALAPPDATA%\SubAlchemy` e cria um atalho no Menu Iniciar).
+1. Rode o instalador (PowerShell, sem administrador):
+
+   ```powershell
+   powershell -ExecutionPolicy Bypass -File desktop\install.ps1
+   ```
+
+   Ele instala em `%LOCALAPPDATA%\Programs\SubAlchemy`:
+   `subalchemy.exe`, `traybin\tray_windows_release.exe`, `icon.ico` e
+   `launcher.vbs`; cria um atalho no Menu Iniciar (e outro na Área de Trabalho
+   com `-DesktopShort`). O atalho chama `wscript.exe launcher.vbs` — **nenhuma
+   janela de console aparece**, nem ao abrir nem no login.
 2. **SmartScreen**: o binário é auto-compilado e ainda sem assinatura. Na
    primeira execução o Windows pode mostrar *"Proteção do seu computador"*.
-   Clique em **Mais informações → Executar mesmo assim**. É esperado enquanto
-   o projeto não tiver certificado de código.
+   Clique em **Mais informações → Executar mesmo assim**.
 3. Se o firewall perguntar, permita o acesso em **Redes privadas**.
+4. O ícone do **.exe em si** (Explorer, barra de tarefas, Gerenciador de
+   Tarefas) é gravado no recurso PE pelo build — não é só o atalho.
 
 ```powershell
-subalchemy.exe
+# abrir a configuração no navegador (inicia em background se preciso)
+subalchemy.exe --open
+# parar o servidor (ou botão direito no ícone da bandeja)
+subalchemy.exe --stop
+# estado em JSON (código 0 = rodando, 3 = parado)
+subalchemy.exe --status
 ```
 
 ## macOS
 
-1. Baixe `subalchemy-darwin-arm64` (Apple Silicon) ou `subalchemy-darwin-x64`
-   (Intel).
-2. **Quarentena (Gatekeeper)**: downloads via navegador recebem o atributo
-   `com.apple.quarantine` e o macOS bloqueia binários não assinados. Remova:
+1. Rode `sh desktop/install-macos.sh`. Ele monta
+   `~/Applications/SubAlchemy.app` com ícone em `Contents/Resources/icon.icns`,
+   binário + `traybin/tray_darwin_release`, e `LSUIElement=true`: o app vive na
+   **menu bar**, sem ícone no Dock.
+2. O launcher do bundle executa o binário com `--background --tray --no-open`.
+3. **Gatekeeper**: o instalador remove a quarentena e aplica assinatura
+   ad-hoc (`codesign -s -`). Se o macOS ainda bloquear, use **Ajustes do
+   Sistema → Privacidade e Segurança → Abrir mesmo assim**.
 
-   ```sh
-   xattr -d com.apple.quarantine subalchemy-darwin-arm64
-   chmod +x subalchemy-darwin-arm64
-   ./subalchemy-darwin-arm64
-   ```
-
-   Alternativa: **Ctrl+C** no Finder sobre o arquivo → **Abrir** → **Abrir**
-   (aproveita uma vez; depois não pergunta).
+```sh
+open -a "$HOME/Applications/SubAlchemy.app"   # inicia escondido, com tray
+"$HOME/Applications/SubAlchemy.app/Contents/MacOS/subalchemy" --open
+"$HOME/Applications/SubAlchemy.app/Contents/MacOS/subalchemy" --stop
+```
 
 ## Linux
 
 ```sh
-sh desktop/install.sh          # instala em ~/.local/bin/subalchemy
-subalchemy                     # inicia
+sh desktop/install.sh            # instala binário, tray helper, ícone e menu
+sh desktop/install.sh --autostart
 ```
+
+Instala em `~/.local/bin/subalchemy` e `~/.local/bin/traybin/tray_linux_release`,
+o ícone em `~/.local/share/subalchemy/icons/`, e
+`~/.local/share/applications/subalchemy.desktop` com
+`Terminal=false`, `StartupWMClass=subalchemy` e as ações **Abrir configuração**
+(`--open`) e **Parar** (`--stop`). O item de menu inicia com
+`--background --tray`: fecha o terminal, o servidor continua.
+
+> **GNOME:** o ícone da bandeja precisa da extensão **AppIndicator**
+> (`gnome-shell-extension-appindicator` / pacote `ubuntu-appindicators` no
+> Ubuntu). O instalador avisa se ela não estiver ativa; sem ela o app roda
+> normalmente, mas o ícone pode ficar invisível. Faça logout/login após ativar.
 
 Sem o instalador, manualmente:
 
 ```sh
 chmod +x subalchemy-linux-x64
-./subalchemy-linux-x64
+./subalchemy-linux-x64 --background --tray
 ```
 
 Verifique a integridade com o checksum da release:
@@ -56,30 +84,31 @@ Verifique a integridade com o checksum da release:
 sha256sum -c checksums.txt
 ```
 
-## Ícone e início com o PC
+## Ícone, bandeja e segundo plano
 
-O ícone do SubAlchemy é o **selo do caldeirão com aro dourado** — a mesma
-marca do site, gerada de `public/assets/logo.svg` por `bun run icons` e
-gravada em `desktop/icons/` (`icon-16.png` … `icon-512.png`, `icon.ico`,
-`icon.icns`). Os instaladores aplicam esse ícone e oferecem **início com o
-PC opcional — padrão DESLIGADO**, nunca ativado por conta própria.
+O ícone é o **selo do caldeirão com aro dourado** — a mesma marca do site,
+gerada de `public/assets/logo.svg` por `bun run icons` e gravada em
+`desktop/icons/` (`icon-16.png` … `icon-512.png`, `icon.ico`, `icon.icns`).
 
-| SO | Instalação | Ícone | Processo |
+| SO | Instalação | Ícone | Onde fica ao rodar |
 | --- | --- | --- | --- |
-| Linux | `sh desktop/install.sh [--autostart]` | `~/.local/share/subalchemy/icon-256.png` + entrada `~/.local/share/applications/subalchemy.desktop` (`Name=SubAlchemy`, `Exec=subalchemy --no-open`, `Terminal=true`) | `subalchemy` |
-| Windows | `desktop\install.ps1 [-Autostart] [-DesktopShort]` | atalho no Menu Iniciar com `IconLocation=…\icon.ico` em `%LOCALAPPDATA%\Programs\SubAlchemy\` | `subalchemy.exe` |
-| macOS | `sh desktop/install-macos.sh [--autostart]` | `~/Applications/SubAlchemy.app` (`CFBundleIconFile=icon`, `Contents/Resources/icon.icns`) | `subalchemy` |
+| Linux | `sh desktop/install.sh` | `~/.local/share/subalchemy/icons/icon-256.png` + `subalchemy.desktop` (`Exec=… --background --tray`, `Terminal=false`, ações Open/Stop) | bandeja do sistema (`--tray`) |
+| Windows | `desktop\install.ps1` | ícone **no PE** de `subalchemy.exe` + `IconLocation=…\icon.ico` no atalho; atalho → `wscript.exe launcher.vbs` | bandeja, sem console |
+| macOS | `sh desktop/install-macos.sh` | `SubAlchemy.app` (`CFBundleIconFile=icon`, `LSUIElement=true`) | menu bar, sem Dock |
 
 Em todos os SO o binário é instalado **com o nome `subalchemy`** — é isso
 que faz o processo aparecer assim no `htop`, no Gerenciador de Tarefas e no
-Activity Monitor.
+Activity Monitor. O build do Windows roda `scripts/patch-exe-icon.ts` (resedit,
+JS puro) depois de compilar e relê o recurso para provar que o grupo de ícones
+tem as 5 imagens do `icon.ico`.
 
 ### Início com o PC (opt-in, padrão OFF)
 
 ```sh
-sh desktop/install.sh --autostart        # Linux: registra o autostart
+sh desktop/install.sh --autostart        # Linux: ~/.config/autostart/subalchemy.desktop
 sh desktop/install.sh --no-autostart     # remove (padrão)
-sh desktop/install-macos.sh --autostart  # macOS
+sh desktop/install-macos.sh --autostart  # macOS: LaunchAgent
+sh desktop/install-macos.sh --no-autostart
 ```
 
 ```powershell
@@ -87,24 +116,17 @@ desktop\install.ps1 -Autostart           # Windows: HKCU\...\Run "SubAlchemy"
 desktop\install.ps1 -NoAutostart         # remove (padrão)
 ```
 
-As entradas são escritas pelo **próprio binário** (`src/runtime/autostart.ts`),
-que é dono delas:
-
-- Linux: `~/.config/autostart/subalchemy.desktop` (respeita `XDG_CONFIG_HOME`)
-- Windows: `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` → valor
-  `SubAlchemy` (HKCU, **nunca** HKLM — sem administrador)
-- macOS: `~/Library/LaunchAgents/com.texugo7badger.subalchemy.plist`
-
-Todas são idempotentes e só tocam a entrada do SubAlchemy. Desinstalar remove
-também a entrada de autostart (e, com `--macos`, o bundle `.app`).
+As entradas são idempotentes, só tocam o SubAlchemy e iniciam **escondido**
+(`--background --tray --no-open`), nunca abrindo navegador ou terminal. No
+Windows o valor do registro aponta para `wscript.exe "…\launcher.vbs"`, então
+o login também não pisca console.
 
 ### Quanto de RAM ele usa?
 
-O SubAlchemy é um processo em primeiro plano, sem daemon e sem serviço — a
-memória (RSS) fica visível em:
+É um processo único em segundo plano, sem serviço e sem daemon — a memória
+(RSS) fica visível em:
 
-- **Linux:** `htop`/`btop` → proc `subalchemy`, ou `ps -o rss= -C subalchemy`
-  (kB). No menu instalado, `Terminal=true` mostra o banner com a URL.
+- **Linux:** `htop`/`btop` → proc `subalchemy`, ou `ps -o rss= -C subalchemy`.
 - **Windows:** Gerenciador de Tarefas → Detalhes → `subalchemy.exe` → coluna
   *Memória*, ou PowerShell:
 
@@ -112,7 +134,7 @@ memória (RSS) fica visível em:
   Get-Process subalchemy | Select-Object Name, @{n="RSS_MB";e={[math]::Round($_.WorkingSet64/1MB,1)}}
   ```
 
-- **macOS:** Activity Monitor → `subalchemy` → Memory.
+- **macOS:** Monitor de Atividade → `subalchemy` → Memória.
 
 O número medido é reportado junto da release — não há valor estimado aqui.
 
@@ -209,10 +231,15 @@ sintomas e correções diferentes.
 
 ## Como parar
 
-- **Ctrl+C** no terminal onde ele roda (desligamento limpo: configurações
-  persistidas, lock liberado).
-- `subalchemy --local-only` para uma sessão só neste PC; `--no-open` não abre
-  o navegador; `--port <n>` fixa a porta.
+- **Bandeja/menu bar:** botão direito (ou clique) no ícone → **Parar/Sair**.
+- `subalchemy --stop` encerra a instância registrada no PID file (POSIX sinaliza
+  o grupo; Windows usa `taskkill /PID`). Código 0 = parou, 3 = já estava parado.
+- No Linux, a ação **Parar** do item de menu faz o mesmo.
+- Desinstalar também para o processo antes de remover arquivos:
+  `sh desktop/install.sh --uninstall`, `sh desktop/install-macos.sh --uninstall`
+  ou `desktop\install.ps1 -Uninstall`.
+- `--local-only` restringe a sessão a este PC; `--no-open` não abre o
+  navegador; `--port <n>` fixa a porta.
 
 ## Onde ficam os dados
 
@@ -222,8 +249,12 @@ sintomas e correções diferentes.
 | macOS   | `~/Library/Application Support/SubAlchemy`                       |
 | Windows | `%LOCALAPPDATA%\SubAlchemy`                                     |
 
-Ali ficam configuração, cache, logs e o `subalchemy.lock` (instância única;
-o arquivo é removido sozinho num Ctrl+C e substituído se estiver obsoleto).
-Nenhuma chave de API é registrada em log. Desinstalar **não** apaga esses
-dados: `sh desktop/uninstall.sh --purge` (Linux/macOS) ou remova a pasta no
+Ali ficam configuração, cache, logs, o helper de bandeja extraído e o
+`subalchemy.lock` (instância única; removido no `--stop` e substituído se
+estiver obsoleto). Nenhuma chave de API é registrada em log.
+
+Desinstalar **não** apaga esses dados: use `--purge`
+(`sh desktop/install.sh --uninstall --purge`,
+`sh desktop/install-macos.sh --uninstall --purge`,
+`desktop\install.ps1 -Uninstall -Purge`) ou remova a pasta manualmente no
 Windows apenas se quiser começar do zero.

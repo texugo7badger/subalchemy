@@ -65,25 +65,26 @@ bun run typecheck
 
 ```bash
 bun run build:desktop      # dist/subalchemy-{linux,darwin,windows}-{x64,arm64}
+bun run icon:patch         # grava o icon.ico no PE do .exe (roda no build também)
 ```
 
-Instalação sem admin: `desktop/install.sh` (Linux/macOS) e `desktop/install.ps1` (Windows) baixam o binário do GitHub Releases para a pasta do usuário e criam atalho. O app roda em primeiro plano; fechar a janela encerra o servidor (sem segundo plano, sem serviço).
+Instalação sem admin: `desktop/install.sh` (Linux), `desktop/install-macos.sh` (macOS) e `desktop/install.ps1` (Windows) baixam o binário do GitHub Releases para a pasta do usuário e criam atalho com ícone. O app roda **em segundo plano com ícone na bandeja**; fechar a janela não encerra o servidor. Para parar: `subalchemy --stop`.
 
-## Ícone e início com o PC
+## Ícone, bandeja e segundo plano
 
-O SubAlchemy usa como ícone o **selo do caldeirão com aro dourado** (a marca — gerado de `public/assets/logo.svg` por `bun run icons` → `desktop/icons/`). Os instaladores aplicam o ícone e expõem um início com o PC **opcional** — padrão **DESLIGADO**, nunca ativado silenciosamente.
+O SubAlchemy usa como ícone o **selo do caldeirão com aro dourado** (a marca — gerado de `public/assets/logo.svg` por `bun run icons` → `desktop/icons/`). No Windows o ícone é gravado **no próprio .exe** (recurso PE via `scripts/patch-exe-icon.ts`, resedit, JS puro), não só no atalho.
 
-| SO | Instalação | O ícone aparece como | Processo |
+| SO | Instalação | O ícone aparece como | Roda como |
 | --- | --- | --- | --- |
-| Linux | `sh desktop/install.sh [--autostart]` | entrada de menu `SubAlchemy` (`.desktop` + `icon-256.png`) | `subalchemy` |
-| Windows | `powershell -ExecutionPolicy Bypass -File desktop\install.ps1 [-Autostart] [-DesktopShort]` | atalho no Menu Iniciar (e opcional na Área de Trabalho) com `icon.ico` | `subalchemy.exe` |
-| macOS | `sh install-macos.sh [--autostart]` | `~/Applications/SubAlchemy.app` com `icon.icns` | `subalchemy` |
+| Linux | `sh desktop/install.sh [--autostart]` | entrada de menu `SubAlchemy` (`.desktop` + `icon-256.png`) com ações *Abrir configuração* e *Parar* | ícone na bandeja, sem terminal |
+| Windows | `powershell -ExecutionPolicy Bypass -File desktop\install.ps1 [-Autostart] [-DesktopShort]` | ícone PE do `subalchemy.exe` + atalho (`icon.ico`) → `wscript.exe launcher.vbs` | bandeja, **sem janela de console** |
+| macOS | `sh desktop/install-macos.sh [--autostart]` | `~/Applications/SubAlchemy.app` com `icon.icns` (`LSUIElement=true`) | menu bar, sem Dock |
 
-**Início com o PC (padrão OFF):** `--autostart` / `-Autostart` registra o lançamento no login (Linux `~/.config/autostart/subalchemy.desktop`, Windows `HKCU\…\Run`, macOS LaunchAgent) — `--no-autostart` / `-NoAutostart` remove. O próprio binário é dono dessas entradas (`src/runtime/autostart.ts`); o instalador só passa as flags.
+**Início com o PC (padrão OFF):** `--autostart` / `-Autostart` registra o lançamento escondido no login (`--background --tray --no-open`; Linux `~/.config/autostart/subalchemy.desktop`, Windows `HKCU\…\Run`, macOS LaunchAgent) — `--no-autostart` / `-NoAutostart` remove.
 
-**Memória:** é um processo em primeiro plano, sem daemon. O RSS fica visível onde você já olha — Linux `htop`/`btop` ou `ps -o rss= -C subalchemy`, Windows Task Manager → Detalhes → *Memória* (`Get-Process subalchemy | Select-Object @{n="RSS_MB";e={[math]::Round($_.WorkingSet64/1MB,1)}}`), macOS Activity Monitor → `subalchemy` → Memória. O valor medido é reportado na release, não estimado.
+**Abrir/parar:** menu da bandeja, `subalchemy --open`, `subalchemy --stop`, `subalchemy --status`. **Desinstalar:** `sh desktop/install.sh --uninstall [--purge]` (ou `install-macos.sh`), `desktop\install.ps1 -Uninstall [-Purge]` — para o processo, remove atalhos/entradas/ícone/binários e preserva os dados, salvo `--purge`.
 
-Para desinstalar (remove só caminhos nossos): `sh desktop/uninstall.sh [--purge]`, `powershell -File desktop\uninstall.ps1 [-Purge]`.
+**Memória:** um processo em segundo plano, sem serviço. Linux `htop`/`btop` ou `ps -o rss= -C subalchemy`; Windows Task Manager → Detalhes → *Memória*; macOS Monitor de Atividade → `subalchemy` → Memória. O valor medido é reportado na release, não estimado.
 
 ## Instalação local (HTTP)
 
@@ -168,6 +169,22 @@ Formato append-only: cada rodada acrescenta linhas abaixo; nada acima é reescri
 - **Segurança:** guarda SSRF (bloqueia IP privado/loopback/metadata + limite de bytes/redirects), rate limit por IP, CSP estrita na UI, chaves nunca logadas e persistidas com `0600`.
 - **"Arquivo de att":** `release/` + `scripts/release.ts` + `deploy/update-vps.sh` + `docs/UPDATE.md` produzem o pacote versionado e a submissão pronta; `id` e assinatura do addon preservados.
 - **Premissas (modo autônomo):** domínio padrão `https://subalchemy.7badger.com`; portas `7777` (desktop) e `10000` (VPS); pt-BR como idioma da interface; metadados do addon em inglês (padrão Stremio); sem autenticação de usuário na LAN nesta versão (documentado).
+
+**Rodada 2 — 2026-12-08 (legenda não chegava ao Stremio)**
+
+- **Causa raiz: o campo `lang` não é BCP-47.** O addon anunciava `lang:"pt-br"` / `lang:"en"`, mas o Stremio consome o código ISO 639 da sua própria tabela de idiomas. A linha do bundle instalado é `{name:"Portuguese (Brazil)",1:"pb",2:"pob","2B":"pob",3:"pob",ietf:"pt-BR"}` e o próprio addon de OpenSubtitles do Stremio devolve `"lang":"pob"`. Não existe `pt-br` nem `en` na tabela do Stremio.
+- **Por que isso zerava a entrega:** o perfil local tem `subtitlesLanguage:"pob"` com `subtitlesAutoSelect:true`, e o mapa `languageAliases` do Stremio é indexado por códigos de 3 letras (`por → pt-BR`, `eng → en-US`). Sem casar `pob`, a auto-seleção nunca dispara, o rótulo não é traduzido e a legenda não chega ao player — no PC e na TV. O lado dos provedores estava correto (o log mostra o Stremio chamando o addon e recebendo 200).
+- **Correção:** novo mapeador `stremioLang()` — os códigos canônicos internos já são ISO 639-2/B e coincidem com o campo `3` da tabela do Stremio para todos os idiomas suportados; a única exceção é `ptg` (português europeu), que vira `por` porque a linha `por` do Stremio **é** a europeia (`ietf: pt-PT`).
+- **Fronteira preservada:** `iso6391()` continua sendo usado nas requisições aos provedores (Wyzie/SubDL querem ISO 639-1) e no rótulo legível `[PT-BR]`. O código de 3 letras é só para o contrato do Stremio — misturar os dois lados é a regressão mais provável, por isso há teste fixando cada lado.
+- **Provedores não foram mexidos:** `animetosho` está desligado de propósito (o site deixou de expor anexos de legenda) e `subdl`/`subsource`/`wyzie` exigem chave; sem chaves, só a rota legada da OpenSubtitles responde. Isso é limitação de configuração, não defeito do fix.
+
+**Rodada 3 — 2026-12-08 (o app tem que ser um programa de verdade)**
+
+- **O instalador nunca rodou.** Não existe `~/.local/bin/subalchemy`, não existe `~/.local/bin/traybin/`, não existe entrada de menu em `~/.local/share/applications/`. O usuário roda um binário copiado à mão em `~/Downloads` dentro de um terminal — por isso não há ícone na bandeja e não há como fechar ou desativar pela interface.
+- **A entrada de autostart atual é um fantasma perigoso.** `~/.config/autostart/subalchemy.desktop` aponta para `Exec=/home/texugo/subalchemy --no-open` com `Terminal=false`. No login ela sobe um servidor **sem janela, sem bandeja, sem entrada de menu e sem forma de parar** a não ser matar o processo. É exatamente a origem do "não consigo fechar / desativar".
+- **A bandeja nunca foi provada.** Uma geração anterior registrou `systray reason=bad-module` porque o helper do systray2 é resolvido relativo ao CWD (`./traybin`) e simplesmente não existia. O `tray.ts` materializa o helper embutido em `DATA_DIR/traybin/` e entra no `DATA_DIR` antes do `ready()` — isso precisa ser **provado por sonda em `/api/system/status`** (`tray.running`), não afirmado.
+- **Nada disso chega ao usuário sem release.** O instalador baixa de `releases/latest`, e a última release é a **v0.1.3**, que não tem bandeja nenhuma: todo o trabalho de background/tray/autostart está na árvore 0.1.4 nunca publicada. Publicar é pré-requisito do programa instalado, não um passo opcional depois.
+- **Controle de saída explícito:** o hop de instalação precisa provar o ciclo inteiro — parar (`--stop`), desativar (`--no-autostart`), reativar (`--autostart`) e voltar a subir em background. Se a bandeja não puder ser verificada nesta sessão (unattended, sem olho na tela), o relatório diz isso com o token de `reason` exato em vez de inventar um ícone funcionando.
 
 ## Critérios de aceite
 

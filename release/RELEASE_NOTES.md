@@ -1,3 +1,119 @@
+# Notas de release — SubAlchemy v0.1.5
+
+**Data: 08/12/2026** · canal `stable` · addon `org.subalchemy.addon`
+
+## O que mudou (pt-BR)
+
+Duas coisas que você sente na hora.
+
+**1) As legendas voltam a aparecer no Stremio.** O addon passou a anunciar os
+códigos de idioma **nativos do Stremio** (`pob` para português do Brasil,
+`eng` para inglês), em vez de `pt-br`/`en`. O Stremio compara o campo `lang`
+da legenda com a própria tabela de idiomas e com a sua preferência
+(`pob`); `pt-br` nunca casava — a legenda era encontrada no servidor mas não
+chegava ao player. Agora chega, e a auto-seleção volta a funcionar no PC e na
+TV. O português europeu (`ptg`) mapeia para `por`, que no Stremio é o
+português de Portugal. As requisições aos provedores continuam em ISO 639-1
+(`pt-br`, `en`) — o contrato deles é outro.
+
+**2) O app agora é um programa de verdade.** Antes era um servidor que você
+abria no terminal. Agora roda em segundo plano com **ícone na bandeja**
+(status bar), abre e fecha pela bandeja, **liga junto com o PC** (opcional,
+nunca ligado sozinho) e **se atualiza** — baixa, confere o SHA-256, valida
+HTTPS e só instala com confirmação. É a geração de background/tray que nunca
+havia sido publicada, a razão de você não ter ícone na barra de status.
+
+- **Bandeja + segundo plano.** `--background --tray --no-open` sobem o app
+  sem janela; o helper de bandeja vai embutido no binário (Linux, macOS,
+  Windows). Em host sem `libappindicator` o app degrada de forma honesta: o
+  servidor continua servindo as legendas e o motivo fica registrado.
+- **Abrir/fechar pelo ícone.** O menu da bandeja abre a tela de configuração
+  no navegador e encerra o processo sem deixar porta presa.
+- **Autostart opt-in.** O toggle em *Sistema* liga/desliga "iniciar com o
+  PC"; desligar remove o arquivo de autostart. Padrão desligado.
+- **Atualização segura.** O app consulta `releases/latest/download/update-manifest.json`,
+  baixa o binário da sua plataforma, confere o SHA-256 do próprio manifest,
+  recusa URL não-HTTPS e só troca o binário com confirmação (rollback
+  documentado).
+- **Ícone do app em todo SO.** `icon.ico` (Windows, cunhado no PE e lido de
+  volta para provar), `icon.icns` (macOS) e PNGs 16–512 px (Linux).
+
+### Verificação
+
+`bun run typecheck` limpo · `bun test` verde · `bun run scripts/verify.ts`
+passa · builds 5/5 recusados do zero · `release/update-manifest.json` e
+`release/checksums.txt` regenerados dos binários reais · smoke do linux-x64
+servindo `lang: pob/eng` e carregando o helper de bandeja · evidência em
+`evidence/release-0.1.5.json`.
+
+### Atualização
+
+Baixe o binário da sua plataforma em
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.5> e confira o
+SHA-256 em `release/checksums.txt`. O addon Stremio não muda de URL: mesma
+manifestação `org.subalchemy.addon`, mesma instalação — só a versão reportada
+sobe para 0.1.5.
+
+---
+
+# Release notes — SubAlchemy v0.1.5
+
+**Date: 2026-12-08** · channel `stable` · addon `org.subalchemy.addon`
+
+## What changed (English)
+
+Two things you notice immediately.
+
+**1) Subtitles show up in Stremio again.** The addon now advertises
+Stremio's **native language codes** (`pob` for Brazilian Portuguese, `eng`
+for English) instead of `pt-br`/`en`. Stremio matches a subtitle row's `lang`
+against its own language table and your preference (`pob`); `pt-br` never
+matched — the subtitle was fetched server-side but never reached the player.
+Now it does, and auto-select works on desktop and TV again. European
+Portuguese (`ptg`) maps to `por`, which in Stremio is Portugal's Portuguese.
+Provider requests stay ISO 639-1 (`pt-br`, `en`) — that contract is different.
+
+**2) The app is a real desktop program now.** It used to be a server you
+started in a terminal. Now it runs in the background with a **tray icon**
+(status bar), opens and quits from the tray, **starts with your PC**
+(opt-in, never enabled silently) and **updates itself** — downloads, verifies
+SHA-256, enforces HTTPS and only installs on confirmation. This is the
+background/tray generation that was never released — the reason you had no
+status-bar icon.
+
+- **Tray + background.** `--background --tray --no-open` start the app with
+  no window; the tray helper ships inside the binary (Linux, macOS, Windows).
+  On a host without `libappindicator` it degrades honestly: the server keeps
+  serving subtitles and the reason is recorded.
+- **Open/quit from the icon.** The tray menu opens the configure screen in
+  your browser and stops the process without leaving the port held.
+- **Opt-in autostart.** The *System* toggle turns "start with PC" on/off;
+  turning it off removes the autostart file. Off by default.
+- **Secure update.** The app checks `releases/latest/download/update-manifest.json`,
+  downloads your platform binary, verifies the manifest's SHA-256, rejects
+  non-HTTPS URLs and only swaps the binary on confirmation (rollback
+  documented).
+- **App icon on every OS.** `icon.ico` (Windows, stamped into the PE and read
+  back to prove it), `icon.icns` (macOS) and 16–512 px PNGs (Linux).
+
+### Verification
+
+`bun run typecheck` clean · `bun test` green · `bun run scripts/verify.ts`
+passes · all five targets rebuilt from scratch · `release/update-manifest.json`
+and `release/checksums.txt` regenerated from the real binaries · linux-x64
+smoke serving `lang: pob/eng` and loading the tray helper · evidence in
+`evidence/release-0.1.5.json`.
+
+### Updating
+
+Grab your platform binary from
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.5> and check
+its SHA-256 against `release/checksums.txt`. The Stremio addon URL is
+unchanged: same `org.subalchemy.addon` manifest, same install — only the
+reported version moves to 0.1.5.
+
+---
+
 # Notas de release — SubAlchemy v0.1.3
 
 **Data: 07/12/2026** · canal `stable` · addon `org.subalchemy.addon`

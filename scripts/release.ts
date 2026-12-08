@@ -175,8 +175,9 @@ function collectArtifacts(): { artifacts: Artifact[]; missing: string[] } {
 
 function writeUpdateManifest(version: string, artifacts: Artifact[], missing: string[]): string {
   const notes =
-    `v${version} full rebuild (Bun/TS): 5 providers, on-the-fly SRT engine, ` +
-    'multi-language results, desktop LAN server, VPS kit, new visual identity. ' +
+    `v${version}: Stremio-native subtitle languages (pob/eng) restore subtitle ` +
+    'auto-select, and the app is now a real desktop program (background, tray ' +
+    'icon, opt-in autostart, secure self-update). ' +
     (missing.length > 0 ? `Pending binaries: ${missing.join(', ')}. ` : '') +
     'Bilingual notes: release/RELEASE_NOTES.md';
 

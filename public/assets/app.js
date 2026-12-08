@@ -410,6 +410,36 @@
             if (note) note.textContent = noteDefault;
           } else setUnsupported(s.autostart.reason);
         }
+        // Execution group: mode, tray state — always from the status payload,
+        // never guessed client-side.
+        const pill = $('#bg-mode');
+        const detail = $('#bg-detail');
+        const isBg = s.background === true;
+        if (pill) {
+          pill.textContent = isBg ? (I18N.execBgOn ?? '') : (I18N.execBgOff ?? '');
+          pill.classList.toggle('on', isBg);
+        }
+        if (detail) {
+          detail.textContent = isBg
+            ? (I18N.execBgDetail ?? '').replace('{port}', String(s.port ?? '')).replace('{up}', fmtUptime(s.uptimeSec))
+            : '';
+        }
+        const trayLine = $('#bg-tray');
+        const trayHint = $('#bg-tray-hint');
+        const tray = s.tray ?? {};
+        if (trayLine) {
+          const on = tray.running === true;
+          trayLine.textContent = on ? (I18N.execTrayOn ?? '') : (I18N.execTrayOff ?? '');
+          trayLine.classList.toggle('on', on);
+          trayLine.classList.toggle('off', !on);
+          if (trayHint) {
+            if (on) { trayHint.hidden = true; }
+            else {
+              trayHint.hidden = false;
+              trayHint.textContent = trayReasonHint(tray.reason);
+            }
+          }
+        }
       } catch {
         // Failure leaves the em-dashes in place — never a crash, never a raw key.
         setLive(I18N.sysStatusFail ?? '');
@@ -447,6 +477,81 @@
 
     refresh();
     start();
+
+    return {
+      // Called after a successful shutdown: the polling would otherwise hit a
+      // dead port forever and paint "status unavailable" over "stopped".
+      stopPolling: stop,
+    };
+  }
+
+  /** Localized tray-off explanation; never leaks the raw machine token. */
+  function trayReasonHint(reason) {
+    switch (reason) {
+      case 'gnome-appindicator-missing': return I18N.execTrayGnome ?? '';
+      case 'dev-mode': return I18N.execTrayDev ?? '';
+      case 'headless': return I18N.execTrayHeadless ?? '';
+      case 'missing-helper':
+      case 'helper-corrupt':
+      case 'helper-write-failed':
+      case 'icon-missing':
+      case 'module-missing': return I18N.execTrayHelper ?? '';
+      default: return I18N.execTrayGeneric ?? '';
+    }
+  }
+
+  /* ---------- Execution actions: logs, confirmed shutdown, start command ---------- */
+  function initExecGroup(sysCard) {
+    const setMsg = (msg, ok) => {
+      const el = $('#exec-status');
+      if (!el) return;
+      el.textContent = msg;
+      el.className = 'test-result' + (ok ? ' ok' : '');
+    };
+    const startBtn = $('#btn-copy-start');
+    if (startBtn) {
+      startBtn.addEventListener('click', () => {
+        copyText('subalchemy --background --tray', startBtn);
+        setMsg(I18N.execStartCopied ?? '', true);
+      });
+    }
+    const logsBtn = $('#btn-logs');
+    if (logsBtn) {
+      logsBtn.addEventListener('click', async () => {
+        logsBtn.disabled = true;
+        try {
+          const res = await fetch('/api/system/open-logs', { method: 'POST' });
+          const data = await res.json().catch(() => null);
+          if (res.ok && data && data.ok) setMsg(I18N.execLogsOk ?? '', true);
+          else {
+            // No folder opener on the server side: the path itself is the
+            // fallback the user can paste into a file manager.
+            copyText((data && data.path) || '', logsBtn);
+            setMsg(I18N.execLogsCopied ?? '', true);
+          }
+        } catch { setMsg(I18N.execLogsCopied ?? '', true); }
+        finally { logsBtn.disabled = false; }
+      });
+    }
+    const stopBtn = $('#btn-stop');
+    if (stopBtn) {
+      stopBtn.addEventListener('click', async () => {
+        // Confirm before pulling the rug under the TV session.
+        if (!window.confirm(I18N.execConfirmStop ?? '')) return;
+        stopBtn.disabled = true;
+        setMsg(I18N.execStopping ?? '', false);
+        try {
+          const res = await fetch('/api/system/shutdown', { method: 'POST' });
+          if (res.ok) {
+            setMsg(I18N.execStopped ?? '', true);
+            ['btn-logs', 'btn-copy-start'].forEach((id) => { const b = document.getElementById(id); if (b) b.disabled = true; });
+            if (sysCard && sysCard.stopPolling) sysCard.stopPolling();
+            return;
+          }
+          throw new Error('shutdown ' + res.status);
+        } catch { setMsg(I18N.execStopFail ?? '', false); stopBtn.disabled = false; }
+      });
+    }
   }
 
   /* ---------- Configure: TV connection card (lastTv + LAN URL + QR + selftest) ---------- */
@@ -564,6 +669,169 @@
     });
   }
 
+  /* ---------- Configure: Updates card (check / confirmed install / toggles) ---------- */
+  function initUpdateCard() {
+    const card = $('#updates');
+    if (!card) return;
+    const latest = $('#upd-latest');
+    const lastCheck = $('#upd-last-check');
+    const status = $('#upd-status');
+    const checkBtn = $('#btn-upd-check');
+    const installBtn = $('#btn-upd-install');
+    const notes = $('#upd-notes');
+    const serverNote = $('#upd-server-note');
+    const autoCheck = $('#upd-auto-check');
+    const autoInstall = $('#upd-auto-install');
+    let latestVersion = '';
+    let mode = '';
+    let inFlight = false;
+
+    const setStatus = (msg, cls) => {
+      if (!status) return;
+      status.textContent = msg;
+      status.className = 'test-result' + (cls ? ' ' + cls : '');
+    };
+    const fmtCheck = (iso) => {
+      const d = new Date(iso);
+      return Number.isNaN(d.getTime()) ? (I18N.updNever ?? '') : d.toLocaleString();
+    };
+
+    function paint(result) {
+      if (latest) latest.textContent = result.latest ? 'v' + result.latest : '—';
+      if (lastCheck) lastCheck.textContent = result.checkedAt ? fmtCheck(result.checkedAt) : (I18N.updNever ?? '');
+      latestVersion = result.available && result.latest ? String(result.latest) : '';
+      if (result.error) {
+        setStatus((I18N.updFail ?? '').replace('{reason}', String(result.error)), 'err');
+      } else if (result.available && result.latest) {
+        setStatus((I18N.updAvailable ?? '').replace('{v}', String(result.latest)), 'ok');
+      } else {
+        setStatus(I18N.updLatest ?? '', 'ok');
+      }
+      const showInstall = Boolean(latestVersion) && mode !== 'server';
+      if (installBtn) installBtn.hidden = !showInstall;
+      if (serverNote) serverNote.hidden = mode !== 'server';
+      if (mode === 'server') setStatus((status.textContent || '') + ' ' + (I18N.updServerMode ?? ''), 'err');
+      if (notes) {
+        const url = typeof result.notesUrl === 'string' && result.notesUrl.startsWith('http') ? result.notesUrl : '';
+        if (url && !notes.querySelector('a')) {
+          notes.textContent = '';
+          const a = document.createElement('a');
+          a.href = url;
+          a.target = '_blank';
+          a.rel = 'noopener';
+          a.textContent = 'GitHub Releases';
+          notes.appendChild(a);
+        }
+      }
+    }
+
+    async function refresh() {
+      if (inFlight) return;
+      inFlight = true;
+      try {
+        // mode comes from the same payload the System card already polls.
+        try {
+          const s = await fetch('/api/system/status', { headers: { Accept: 'application/json' } });
+          if (s.ok) mode = String((await s.json()).mode ?? '');
+        } catch { /* mode stays unknown; install stays visible until checked */ }
+        const res = await fetch('/api/system/update', { headers: { Accept: 'application/json' } });
+        if (!res.ok) throw new Error('update ' + res.status);
+        paint(await res.json());
+      } catch {
+        setStatus(I18N.updNetwork ?? '', 'err');
+      } finally { inFlight = false; }
+    }
+
+    checkBtn?.addEventListener('click', async () => {
+      if (inFlight) return;
+      inFlight = true;
+      checkBtn.disabled = true;
+      setStatus(I18N.updChecking ?? '', '');
+      try {
+        const res = await fetch('/api/system/update/check', { method: 'POST' });
+        if (!res.ok) throw new Error('check ' + res.status);
+        paint(await res.json());
+      } catch {
+        setStatus(I18N.updNetwork ?? '', 'err');
+      } finally {
+        inFlight = false;
+        checkBtn.disabled = false;
+      }
+    });
+
+    installBtn?.addEventListener('click', async () => {
+      if (!latestVersion) return;
+      // Double gate: the confirm dialog AND the server's confirm:true contract.
+      if (!window.confirm((I18N.updConfirm ?? '').replace('{v}', latestVersion))) return;
+      installBtn.disabled = true;
+      checkBtn && (checkBtn.disabled = true);
+      setStatus(I18N.updDownloading ?? '', '');
+      try {
+        const res = await fetch('/api/system/update/install', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ version: latestVersion, confirm: true }),
+        });
+        const d = await res.json().catch(() => ({}));
+        if (!res.ok || !d.ok) {
+          const reason = d && (d.error || d.note) ? String(d.error || d.note) : String(res.status);
+          setStatus((I18N.updInstallFail ?? '').replace('{reason}', reason), 'err');
+          if (d && d.mode === 'server') {
+            if (serverNote) serverNote.hidden = false;
+            setStatus((I18N.updInstallFail ?? '').replace('{reason}', reason) + ' ' + (I18N.updServerMode ?? ''), 'err');
+          }
+          return;
+        }
+        if (d.restarting) {
+          setStatus(I18N.updInstalling ?? '', 'ok');
+          // The server exits under us: poll until it answers again, then the
+          // fresh status shows the new version.
+          const deadline = Date.now() + 45000;
+          const poll = setInterval(async () => {
+            try {
+              const r = await fetch('/api/system/update', { headers: { Accept: 'application/json' } });
+              if (!r.ok) return;
+              clearInterval(poll);
+              paint(await r.json());
+              setStatus(I18N.updDone ?? '', 'ok');
+            } catch {
+              if (Date.now() > deadline) { clearInterval(poll); setStatus(I18N.updNetwork ?? '', 'err'); }
+            }
+          }, 2000);
+        } else {
+          setStatus(I18N.updDone ?? '', 'ok');
+        }
+      } catch {
+        setStatus((I18N.updInstallFail ?? '').replace('{reason}', 'network'), 'err');
+      } finally {
+        installBtn.disabled = false;
+        checkBtn && (checkBtn.disabled = false);
+      }
+    });
+
+    // The switches mirror the environment contract (UPDATE_AUTOCHECK /
+    // UPDATE_AUTOINSTALL). They display the live state and stay read-only:
+    // changing them needs a restart with the env var, so a fake toggle would
+    // lie. GET /api/system/update/status is the truth source.
+    (async () => {
+      try {
+        const res = await fetch('/api/system/update/status', { headers: { Accept: 'application/json' } });
+        if (!res.ok) return;
+        const s = await res.json();
+        if (autoCheck && typeof s.autoCheck === 'boolean') {
+          autoCheck.checked = s.autoCheck;
+          autoCheck.setAttribute('aria-checked', String(s.autoCheck));
+        }
+        if (autoInstall && typeof s.autoInstall === 'boolean') {
+          autoInstall.checked = s.autoInstall;
+          autoInstall.setAttribute('aria-checked', String(s.autoInstall));
+        }
+      } catch { /* server-rendered defaults (on / off) remain the honest answer */ }
+    })();
+
+    refresh();
+  }
+
   /* ---------- Boot ---------- */
   attachCopyButtons();
   initTabs();
@@ -575,7 +843,9 @@
     initKeyTests(state);
     const installTabs = initInstallTabs();
     initSave(state, installTabs);
-    initSystemCard();
+    const sysCard = initSystemCard();
+    initExecGroup(sysCard);
     initTvCard();
+    initUpdateCard();
   }
 })();

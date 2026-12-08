@@ -150,6 +150,29 @@ export function isSameLanguage(a: string | null | undefined, b: string | null | 
   return false;
 }
 
+/**
+ * ISO 639-2/B canonical -> the code Stremio emits/consumes in subtitle rows.
+ *
+ * Stremio's `lang` field is NOT BCP-47. It uses the `3` field of Stremio's own
+ * bundled language table. SubAlchemy's internal canonical codes are already
+ * ISO 639-2/B and, for every supported language, they equal that field: pob,
+ * eng, spa, fra, deu, ita, jpn, zho, zht, rus, ara, hin, kor, srp, hrv, bos,
+ * slv, slk, bul, ell, tur, pol, nld, heb, vie, msa, ron, por.
+ *
+ * The single exception is `ptg` (European Portuguese), which Stremio has no
+ * row for. Stremio's `por` row IS the European one (ietf pt-PT), so `ptg`
+ * maps to `por`. Emitting BCP-47 here (pt-br, en) makes Stremio's auto-select
+ * (settings.subtitlesLanguage = "pob") fail to match and the row never
+ * reaches the player.
+ */
+const STREMIO_LANG_OVERRIDE: Record<string, string> = { ptg: 'por' };
+
+/** Canonical ISO 639-2/B -> Stremio subtitle-row `lang` code. */
+export function stremioLang(code: string): string {
+  const norm = normalizeLanguage(code) ?? String(code).toLowerCase();
+  return STREMIO_LANG_OVERRIDE[norm] ?? norm;
+}
+
 /** Map a canonical 2B code to BCP-47 ISO 639-1 (pt-br, en, ...). */
 export function iso6391(code: string): string {
   const norm = normalizeLanguage(code) ?? code;

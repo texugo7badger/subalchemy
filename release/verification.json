@@ -1,136 +1,105 @@
 {
-  "version": "0.1.3",
-  "date": "2026-12-07",
-  "hop": "functional-verify — prove the real user path, with the real network",
+  "version": "0.1.4",
+  "hop": "update-verify",
   "status": "verified",
   "verdict": "PASS",
-
-  "tests": {
-    "typecheck": "clean (tsc --noEmit, exit 0)",
-    "passed": 289,
-    "failed": 0,
-    "expectCalls": 1859,
-    "files": 16,
-    "durationMs": 1186,
-    "reRunInBuild": "green (289/0/1859)"
-  },
-
-  "artifact": {
-    "path": "dist/subalchemy-linux-x64",
-    "builtAt": "2026-12-07T03:22:16-03:00",
-    "rebuiltThisHop": true,
-    "why": "shipped binary predated the v0.1.3 source fixes (01:17 vs 03:15) — rebuilt from current source before measuring",
-    "run": "dist/subalchemy-linux-x64 --no-open --port 4332 --data-dir /tmp/subalchemy-functional (fresh, keyless, no ENCRYPTION_KEY)"
-  },
-
-  "goal": "no API keys -> a normal movie, a normal series and a Kitsu anime each return >= 1 subtitle; the TV can prove it reached the server; every request under the 10s provider deadline",
-  "goalMet": true,
-
-  "samples": [
-    {
-      "name": "movie_pob",
-      "cfg": "{\"languages\":[\"pob\"]}",
-      "allowLegacy": "omitted -> defaults true (keyless desktop)",
-      "request": "/<cfg>/subtitles/movie/tt0133093.json",
-      "http": 200,
-      "count": 1,
-      "ms": 1889,
-      "selected": "pt-br · NEUTRAL",
-      "providersUsed": "opensubtitles (candidates 100)",
-      "v0_1_2_was": "0 (advanced toggle defaulted OFF -> zero for keyless users)",
-      "assert": "count >= 1 PASS, ms < 10000 PASS"
+  "published": false,
+  "published_version": "0.1.3",
+  "verified_at": "2026-12-07T17:52:00Z",
+  "summary": "0.1.4 passes typecheck and the full suite, the compiled linux-x64 binary starts/backgrounds/stops cleanly with a recorded tray fallback, the live update check is honest (no 0.1.4 release yet), and the secure update path (sha256, HTTPS-only, rollback, confirm-gated install, server-mode docker note) is proven against a local HTTPS mock.",
+  "checks": {
+    "typecheck": { "pass": true, "command": "bun run typecheck", "exit": 0 },
+    "tests": {
+      "pass": true,
+      "command": "bun test",
+      "total": 333,
+      "pass_count": 333,
+      "fail_count": 0,
+      "files": 19
     },
-    {
-      "name": "series_eng",
-      "cfg": "{\"languages\":[\"eng\"]}",
-      "allowLegacy": "omitted -> defaults true",
-      "request": "/<cfg>/subtitles/series/tt0944947:1:1.json",
-      "http": 200,
-      "count": 1,
-      "ms": 2643,
-      "selected": "en · EXACT",
-      "providersUsed": "opensubtitles (candidates 42)",
-      "assert": "count >= 1 PASS, ms < 10000 PASS"
+    "build": {
+      "pass": true,
+      "target": "bun-linux-x64",
+      "file": "dist/subalchemy-linux-x64",
+      "bytes": 125556912,
+      "sha256": "384f633b8cb604d4fa531587513954f648f79c6b49d237cdc0939902d9ce0083"
     },
-    {
-      "name": "kitsu_anime_eng",
-      "cfg": "{\"languages\":[\"eng\"]}",
-      "allowLegacy": "omitted -> defaults true",
-      "request": "/<cfg>/subtitles/series/kitsu:1555:1:1.json",
-      "http": 200,
-      "count": 1,
-      "ms": 1557,
-      "selected": "en · EXACT",
-      "providersUsed": "opensubtitles legacy title query (candidates 20) — no imdbId needed",
-      "fallbackAlsoChecked": "kitsu:1555:1 -> count 1, 790ms (not required; 4-part id passed outright)",
-      "v0_1_2_was": "0 (kitsu id regex + dead AnimeTosho)",
-      "assert": "count >= 1 PASS, ms < 10000 PASS"
+    "background_tray": {
+      "pass": true,
+      "parent_exit": 0,
+      "healthz": 200,
+      "status_running": true,
+      "process_name": "subalchemy",
+      "rss_main_kb": 74812,
+      "rss_tray_kb": null,
+      "tray_mode": "recorded_fallback",
+      "tray_reason": "bad-module",
+      "tray_helper": "/tmp/subalchemy-v014/traybin/tray_linux_release",
+      "stop_freed_port": true,
+      "stop_pid_dead": true
+    },
+    "update_check_real": {
+      "pass": true,
+      "available": false,
+      "current": "0.1.4",
+      "latest": "0.1.3",
+      "error": null,
+      "github_latest": "v0.1.3",
+      "note": "No published 0.1.4; no update invented."
+    },
+    "update_mock": {
+      "pass": true,
+      "available_true": true,
+      "download_verified": true,
+      "bad_sha_rejected": true,
+      "insecure_url_rejected": true,
+      "oversized_rejected": true,
+      "server_mode_docker_note": true
+    },
+    "apply_dry_run": {
+      "pass": true,
+      "running_binary_replaced": false,
+      "rollback_instructions_present": true,
+      "posix_wait_before_move": true,
+      "windows_wait_before_move": true
+    },
+    "ui": {
+      "pass": true,
+      "configure_pt": 200,
+      "configure_en": 200,
+      "update_card": true,
+      "install_requires_confirm": true,
+      "no_confirm_http": 400,
+      "server_mode_install_http": 409,
+      "raw_keys_exposed": false,
+      "auto_install_default_off": true
+    },
+    "autostart": {
+      "pass": true,
+      "args": "--background --tray --no-open",
+      "linux": true,
+      "darwin": true,
+      "windows": true
     }
+  },
+  "coverage_matrix": {
+    "auto_update_check": "tested (unit + real + mock)",
+    "sha256_verification": "tested (unit + mock)",
+    "https_only": "tested (manifest + asset + redirect)",
+    "atomic_swap_and_rollback": "tested (golden scripts + dry run)",
+    "one_click_install_confirm": "tested (route + UI gate)",
+    "auto_install_opt_in_default_off": "tested",
+    "server_mode_docker_note": "tested",
+    "background_lifecycle": "tested (compiled binary)",
+    "tray": "tested (fallback recorded on headless host)",
+    "autostart_args": "tested"
+  },
+  "blockers": [],
+  "notes": [
+    "VERSION and src/config/constants.ts bumped to 0.1.4 before the final build.",
+    "Tray could not draw on this container (libappindicator missing); the embedded helper is extracted and the reason is reported, which is the designed fallback.",
+    "A legacy autostart entry from an older install remains on this machine; the current writer was verified to emit --background --tray --no-open.",
+    "Publishing v0.1.4 and updating update-manifest.json is the next hop."
   ],
-
-  "timing": {
-    "max_ms": 2643,
-    "over_10000ms": [],
-    "flagged": [],
-    "kitsu_breakdown": "1557ms total = ~314ms OpenSubtitles legacy search (20 results) + ~1.24s download/conversion of candidates; AnimeTosho contributed 0ms",
-    "deadline_s": 10
-  },
-
-  "tv_proof": {
-    "sent": "GET /<cfg>/manifest.json with User-Agent 'Tizen 9.0' and X-Forwarded-For 192.168.0.50",
-    "http": 200,
-    "lastTv": {
-      "ip": "192.168.0.50",
-      "userAgent": "Tizen 9.0",
-      "method": "GET",
-      "path": "/eyJsYW5ndWFnZXMiOlsicG9iIl19/manifest.json",
-      "status": 200,
-      "durationMs": 1,
-      "isTv": true
-    },
-    "assert": "GET /api/system/requests -> lastTv is exactly that request -> PASS",
-    "crossChecks": [
-      "recent[] holds exactly one isTv entry, identical to lastTv",
-      "server log records the same request as status 200",
-      "subtitle requests are logged separately (lastSubtitle / isSubtitle:true)"
-    ],
-    "real_tv_status": "the user's TV still has to be pointed at the LAN URL — v0.1.2 logs showed only manifest fetches and no /subtitles call from the TV. This hop proves the server side records and attributes TV traffic the moment it arrives; TV-side connection diagnostic + LAN install guidance live in evidence/tv-diagnostics.json and the install docs (out of scope for this hop)."
-  },
-
-  "selftest": {
-    "cmd": "GET /api/system/selftest?type=movie&id=tt0133093",
-    "http": 200,
-    "ok": true,
-    "count": 73,
-    "ms": 24,
-    "providers": [
-      { "id": "opensubtitles", "ok": true, "count": 73, "ms": 22 },
-      { "id": "animetosho", "ok": false, "count": 0, "ms": 0 },
-      { "id": "subdl", "ok": false, "count": 0, "ms": 0 },
-      { "id": "subsource", "ok": false, "count": 0, "ms": 0 },
-      { "id": "wyzie", "ok": false, "count": 0, "ms": 0 }
-    ],
-    "assert": "count >= 1 PASS, providers shown PASS"
-  },
-
-  "speed": {
-    "animetosho_disabled": true,
-    "animetosho_network_calls_this_run": 0,
-    "animetosho_ms": 0,
-    "kitsu_elapsed_dominated_by": "opensubtitles legacy search + candidate conversion",
-    "slowest_request_ms": 2641,
-    "log_entries_over_5000ms": 0,
-    "assert": "Kitsu request does not spend 5s on AnimeTosho -> PASS"
-  },
-
-  "live_provider_status": "OpenSubtitles legacy answered every sample keyless — no provider was down for the paths proven here. animetosho is intentionally DISABLED (its scraping target returns 200 with no subtitle links); subdl/subsource/wyzie returned 0 for these three ids this run (wyzie showed HTTP 429 during unit tests). Nothing invented: every count came from a live response.",
-  "evidence": "evidence/functional.json",
-  "defectsFound": 1,
-  "defectsFixed": [
-    "stale dist binary rebuilt from v0.1.3 source (build-only, no source change)"
-  ],
-  "defectsOpen": [
-    "VERSION file still 0.1.2 -> manifest reports 0.1.2; the 0.1.3 bump belongs to the release/publish hop (flagged, not touched here)"
-  ],
-  "notes": "All hop checks green: typecheck clean, 289/0 tests, three keyless samples >= 1 subtitle (1889/2643/1557ms, none >= 10000ms), TV manifest attributed to lastTv with ip 192.168.0.50 + Tizen 9.0, selftest count 73 with providers listed, AnimeTosho contributing 0ms. Runtime files untouched; no git push; no keys logged; pt-BR default and /en preserved."
+  "evidence": "evidence/update-verify.json"
 }

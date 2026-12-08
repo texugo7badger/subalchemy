@@ -1,13 +1,16 @@
 {
   "name": "SubAlchemy",
   "addonId": "org.subalchemy.addon",
-  "version": "0.1.3",
+  "version": "0.1.5",
   "manifestUrl": "https://subalchemy.7badger.com/manifest.json",
   "repo": "https://github.com/texugo7badger/subalchemy",
   "logo": "https://subalchemy.7badger.com/assets/logo.svg",
   "background": "https://subalchemy.7badger.com/assets/og.svg",
   "description": "SubAlchemy fetches subtitles from five providers and converts VTT/ASS/SSA/ZIP/XZ to clean SRT for Stremio, safe for Tizen and Android TV. Legendas de cinco fontes convertidas para SRT na hora — rode no seu PC ou VPS.",
-  "categories": ["Subtitles", "Utilities"],
+  "categories": [
+    "Subtitles",
+    "Utilities"
+  ],
   "languages": 25,
   "contact": "https://github.com/texugo7badger/subalchemy/issues",
   "license": "MIT",

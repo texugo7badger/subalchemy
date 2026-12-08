@@ -18,6 +18,10 @@ import { acceptsGzip } from '../util/compress';
 import { CORS_HEADERS, jsonError, preflight } from './http';
 
 const CACHE_CONTROL = 'public, max-age=31536000, immutable';
+/** Body type accepted by this runtime's Response (bun-types 1.4.5 resolves to
+ *  undici's BodyInit — it excludes SharedArrayBuffer, which Bun's own
+ *  BodyInit union still admits). One alias, three call sites, zero runtime cost. */
+type ResponseBody = NonNullable<ConstructorParameters<typeof Response>[0]>;
 const CONTENT_TYPE = 'application/x-subrip; charset=utf-8';
 const FILE_RE = /^([A-Za-z0-9_-]+)\.srt$/;
 
@@ -115,7 +119,7 @@ function serveSrt(c: Context, store: SubtitleStore): Response {
     headers.ETag = entry.etag;
     headers['Content-Range'] = `bytes ${range.start}-${range.end}/${total}`;
     headers['Content-Length'] = String(length);
-    const body = isHead ? null : entry.identity.subarray(range.start, range.end + 1);
+    const body = isHead ? null : (entry.identity.subarray(range.start, range.end + 1) as ResponseBody);
     return new Response(body, { status: 206, headers });
   }
 
@@ -123,12 +127,12 @@ function serveSrt(c: Context, store: SubtitleStore): Response {
     headers.ETag = entry.etagGzip;
     headers['Content-Encoding'] = 'gzip';
     headers['Content-Length'] = String(entry.gzip.length);
-    return new Response(isHead ? null : entry.gzip, { status: 200, headers });
+    return new Response(isHead ? null : (entry.gzip as ResponseBody), { status: 200, headers });
   }
 
   headers.ETag = entry.etag;
   headers['Content-Length'] = String(total);
-  return new Response(isHead ? null : entry.identity, { status: 200, headers });
+  return new Response(isHead ? null : (entry.identity as ResponseBody), { status: 200, headers });
 }
 
 export function registerProxyRoutes(

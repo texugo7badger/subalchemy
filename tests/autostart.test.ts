@@ -83,7 +83,7 @@ describe('linux desktop entry (golden)', () => {
         'Type=Application',
         'Name=SubAlchemy',
         'Comment=Local subtitle server for Stremio',
-        'Exec=/opt/subalchemy/subalchemy --no-open',
+        'Exec=/opt/subalchemy/subalchemy --background --tray --no-open',
         'Terminal=false',
         'X-GNOME-Autostart-enabled=true',
         'NoDisplay=true',
@@ -106,7 +106,7 @@ describe('windows Run value (golden)', () => {
   test('fileFor returns the registry value path and quoted value data', () => {
     const file = fileFor('win32', { binaryPath: winBin });
     expect(file.path).toBe(`HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\${AUTOSTART_VALUE_NAME}`);
-    expect(file.content).toBe('"C:\\Program Files\\SubAlchemy\\subalchemy.exe" --no-open');
+    expect(file.content).toBe('"C:\\Program Files\\SubAlchemy\\subalchemy.exe" --background --tray --no-open');
   });
 
   test('add argv touches only the SubAlchemy value under HKCU', () => {
@@ -118,7 +118,7 @@ describe('windows Run value (golden)', () => {
       '/t',
       'REG_SZ',
       '/d',
-      '"C:\\Program Files\\SubAlchemy\\subalchemy.exe" --no-open',
+      '"C:\\Program Files\\SubAlchemy\\subalchemy.exe" --background --tray --no-open',
       '/f',
     ]);
     expect(RUN_KEY.startsWith('HKCU\\')).toBe(true);
@@ -132,7 +132,7 @@ describe('windows Run value (golden)', () => {
   test('reg command string is stable (no spaces in path)', () => {
     expect(windowsRegCommand('C:\\SubAlchemy\\subalchemy.exe')).toBe(
       'reg.exe add HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run /v SubAlchemy /t REG_SZ ' +
-        '/d "C:\\SubAlchemy\\subalchemy.exe" --no-open /f',
+        '/d "C:\\SubAlchemy\\subalchemy.exe" --background --tray --no-open /f',
     );
   });
 });
@@ -154,6 +154,8 @@ describe('darwin LaunchAgent (golden)', () => {
         '  <key>ProgramArguments</key>',
         '  <array>',
         '    <string>/Applications/SubAlchemy.app/Contents/MacOS/subalchemy</string>',
+        '    <string>--background</string>',
+        '    <string>--tray</string>',
         '    <string>--no-open</string>',
         '  </array>',
         '  <key>RunAtLoad</key>',
@@ -207,7 +209,7 @@ describe('linux integration (temp HOME)', () => {
 
     const content = readFileSync(entry, 'utf8');
     expect(content).toBe(linuxDesktopEntry(INSTALLED));
-    expect(content).toContain('Exec=/opt/subalchemy/subalchemy --no-open');
+    expect(content).toContain('Exec=/opt/subalchemy/subalchemy --background --tray --no-open');
     expect(content).toContain('NoDisplay=true');
     expect(content).toContain('X-GNOME-Autostart-enabled=true');
     expect(content).not.toContain('Icon=');

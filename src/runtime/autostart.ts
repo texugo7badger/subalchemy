@@ -38,8 +38,8 @@ export const AUTOSTART_VALUE_NAME = 'SubAlchemy';
 export const RUN_KEY = 'HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run';
 /** LaunchAgent label / plist file stem. */
 export const DARWIN_LABEL = 'com.texugo7badger.subalchemy';
-/** Boot argument: never pop a browser at login. */
-export const AUTOSTART_ARGS = ['--no-open'] as const;
+/** Boot arguments: hidden background process with tray, never a browser. */
+export const AUTOSTART_ARGS = ['--background', '--tray', '--no-open'] as const;
 
 export interface FileForOptions {
   /** Absolute path to the installed binary. Defaults to process.execPath. */
@@ -128,7 +128,7 @@ export function darwinPlist(binaryPath: string): string {
     '  <key>ProgramArguments</key>',
     '  <array>',
     `    <string>${xmlEscape(binaryPath)}</string>`,
-    `    <string>${AUTOSTART_ARGS[0]}</string>`,
+    ...AUTOSTART_ARGS.map((arg) => `    <string>${arg}</string>`),
     '  </array>',
     '  <key>RunAtLoad</key>',
     '  <true/>',

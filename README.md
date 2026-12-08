@@ -36,7 +36,7 @@ Portuguese versions: [landing](docs/screenshots/landing-pt-BR.png) · [configure
 - **Quality-first matching:** strict `SxxExx` parsing, wrong-episode hard reject, first-cue offset ≤ 180s, duration ratio 0.45–1.30, episode score that dominates, SDH penalty and FPS-retiming when the runtime reveals a 23.976/25 mismatch.
 - **Complete choices:** returns the best subtitle **per requested language (up to 3)** instead of a single result; English is a fallback only when no requested language exists.
 - **TV-safe delivery:** `/srt/:id.srt` with CORS, `application/x-subrip; charset=utf-8`, `nosniff`, `Content-Disposition`, immutable cache, ETag/304, gzip and **Range 206**.
-- **Runs on your PC, not in the background:** one executable, no tray, no service, no daemon. Ctrl+C stops it. `--local-only` keeps it on loopback; the default binds the LAN so the TV works out of the box.
+- **Runs in the background with a tray icon:** one executable, no service, no daemon — start it hidden (`--background --tray`), close every window, and the TV keeps working; `subalchemy --stop` ends it cleanly. `--local-only` keeps it on loopback; the default binds the LAN so the TV works out of the box.
 - **Bilingual UI:** pt-BR and English, with QR/copy install link, language priority chips, key test buttons, encrypted config and cookie-based restore.
 - **VPS-ready:** multi-stage Docker, Caddy TLS, systemd unit, healthcheck, non-root runtime, persistent `/data`.
 - **Security:** SSRF guard (private/loopback/metadata blocked), rate limiting, strict CSP on the UI, secrets redacted from logs and encrypted at rest.
@@ -60,13 +60,21 @@ Checksums: [`release/checksums.txt`](release/checksums.txt). Windows may show Sm
 ```bash
 chmod +x ./subalchemy-linux-x64        # Linux / macOS
 ./subalchemy-linux-x64                 # opens http://127.0.0.1:7777/configure
+./subalchemy-linux-x64 --background --tray   # hidden, tray icon, no terminal
 ```
+
+Better: use the installer (next section) so it starts from the app menu with an
+icon, keeps running with every window closed, and stops cleanly with `--stop`.
 
 The server binds `0.0.0.0`, prints the local and LAN URLs, and falls back to the next free port (7777–7787). Useful flags:
 
 ```bash
 ./subalchemy --local-only --no-open          # loopback only, do not open a browser
 ./subalchemy --port 8080 --lan              # explicit port, keep LAN access
+./subalchemy --background --tray             # detached server + tray icon
+./subalchemy --open                         # open /configure (starts background if needed)
+./subalchemy --status                       # JSON: running (0) or stopped (3)
+./subalchemy --stop                         # stop the registered instance
 ./subalchemy --server --host 0.0.0.0        # VPS / headless mode
 ./subalchemy --version
 ```
@@ -82,21 +90,23 @@ Data lives under `~/.local/share/subalchemy` (Linux), `~/Library/Application Sup
 
 The addon id is `org.subalchemy.addon`; existing installs keep working, and the `stremioAddonsConfig` signature is preserved for the catalog.
 
-## Icon and start with the PC
+## Icon, tray and background
 
-SubAlchemy ships the **gold-rimmed cauldron badge** as its app icon on every OS, generated from `public/assets/logo.svg` by `bun run icons` (→ `desktop/icons/`). Installers wire it up and expose an **opt-in** autostart — default **OFF**, never silently enabled.
+SubAlchemy ships the **gold-rimmed cauldron badge** as its app icon on every OS, generated from `public/assets/logo.svg` by `bun run icons` (→ `desktop/icons/`). Installers wire it into the app itself — the Windows **.exe carries the icon in its PE resource** (`scripts/patch-exe-icon.ts`, resedit, pure JS, run after every Windows build and read back to prove the icon group), not just the shortcut.
 
-| OS | Install | Icon shows up as | Process name |
+It is a **background app with a tray icon**: closing every window does not stop the server — the Stremio addon keeps answering until *Stop*.
+
+| OS | Install | Icon shows up as | Runs as |
 | --- | --- | --- | --- |
-| Linux | `sh desktop/install.sh [--autostart]` | menu entry `SubAlchemy` (`.desktop` + `icon-256.png`) | `subalchemy` |
-| Windows | `powershell -ExecutionPolicy Bypass -File desktop\install.ps1 [-Autostart] [-DesktopShort]` | Start Menu (and optional Desktop) shortcut with `icon.ico` | `subalchemy.exe` |
-| macOS | `sh desktop/install-macos.sh [--autostart]` | `~/Applications/SubAlchemy.app` with `icon.icns` | `subalchemy` |
+| Linux | `sh desktop/install.sh [--autostart]` | menu entry `SubAlchemy` (`.desktop` + `icon-256.png`) with *Open settings* and *Stop* actions | tray icon (`--tray`), no terminal |
+| Windows | `powershell -ExecutionPolicy Bypass -File desktop\install.ps1 [-Autostart] [-DesktopShort]` | PE icon in `subalchemy.exe` + Start Menu/Desktop shortcut (`icon.ico`) → `wscript.exe launcher.vbs` | tray icon, **no console window** |
+| macOS | `sh desktop/install-macos.sh [--autostart]` | `~/Applications/SubAlchemy.app` with `icon.icns` (`LSUIElement=true`) | menu bar, no Dock icon |
 
-**Autostart (default OFF):** `--autostart` / `-Autostart` registers start-with-PC (Linux `~/.config/autostart/subalchemy.desktop`, Windows `HKCU\…\Run`, macOS LaunchAgent) — `--no-autostart` / `-NoAutostart` removes it. The binary owns those entries (`src/runtime/autostart.ts`), so the installer only passes flags.
+**Autostart (default OFF):** `--autostart` / `-Autostart` registers start-with-PC hidden (`--background --tray --no-open`; Linux `~/.config/autostart/subalchemy.desktop`, Windows `HKCU\…\Run`, macOS LaunchAgent) — `--no-autostart` / `-NoAutostart` removes it.
 
-**Memory:** the server is a foreground process with no daemon. Check the RSS where you already look — Linux `htop`/`btop` or `ps -o rss= -C subalchemy`, Windows Task Manager → Details → *Memory* (`Get-Process subalchemy | Select-Object @{n="RSS_MB";e={[math]::Round($_.WorkingSet64/1MB,1)}}`), macOS Activity Monitor → `subalchemy` → Memory. The measured value is reported at release time, not guessed.
+**Stop / open:** tray menu, `subalchemy --stop`, `subalchemy --open`, `subalchemy --status`. **Uninstall:** `sh desktop/install.sh --uninstall [--purge]` (or `install-macos.sh`), `desktop\install.ps1 -Uninstall [-Purge]` — stops the process, removes shortcuts/entries/icon/binaries, keeps data unless `--purge`.
 
-Uninstall removes only our own paths: `sh desktop/uninstall.sh [--purge]`, `powershell -File desktop\uninstall.ps1 [-Purge]`.
+**Memory:** one background process, no service. Linux `htop`/`btop` or `ps -o rss= -C subalchemy`; Windows Task Manager → Details → *Memory* (`Get-Process subalchemy | Select-Object @{n="RSS_MB";e={[math]::Round($_.WorkingSet64/1MB,1)}}`); macOS Activity Monitor → `subalchemy` → Memory. The measured value is reported at release time, not guessed.
 
 ## Local install (HTTP)
 
@@ -248,6 +258,14 @@ SubAlchemy is free and MIT-licensed. If it saved a movie night, you can keep the
 - **GitHub:** https://github.com/texugo7badger
 
 Donations are optional and never gate a feature. Issues and pull requests are welcome.
+
+## Decisions
+
+- 2026-12-07 — The auto-update runtime source (`src/runtime/updater.ts`) is canonical, and `tests/updater.test.ts` is rewritten against it instead of adding compatibility aliases. Rationale: the source is the implementation the server actually boots and it matches the background/auto-update spec; aliases alone would have preserved a second, divergent swap-script realization (`$BACKUP` / `rollback()` vs the shipped `$CURRENT.old` inline rollback).
+- 2026-12-07 — Update application stays consent-first: one-click install requires an explicit confirmation, `UPDATE_AUTOINSTALL` remains opt-in and OFF by default, and `mode=server` never self-updates (a VPS is updated with `docker compose pull`).
+- 2026-12-08 — Subtitle rows announce Stremio's native language codes, not BCP-47. The `lang` field was `pt-br`/`en`; Stremio's language table row is `{name:"Portuguese (Brazil)",1:"pb",2:"pob","2B":"pob",3:"pob",ietf:"pt-BR"}` and its own OpenSubtitles addon returns `"lang":"pob"`. With `subtitlesLanguage:"pob"` and `subtitlesAutoSelect:true` in the profile, `pt-br` could never match, so the subtitle never reached the player on PC or TV.
+- 2026-12-08 — A single `stremioLang()` mapper owns the boundary: internal canonical codes are ISO 639-2/B and already equal Stremio's `3` field for every supported language, with `ptg → por` because Stremio has no European-Portuguese row and its `por` row *is* the European one (`ietf: pt-PT`). `iso6391()` stays on the provider side (Wyzie/SubDL take ISO 639-1) and for the human `[PT-BR]` label; a test pins each side so the two contracts cannot drift together.
+- 2026-12-08 — Shipping the app as a real program is a release prerequisite, not a polish step. The official installer was never run on the user's machine (no `~/.local/bin/subalchemy`, no `traybin/`, no menu entry) and the only autostart entry pointed at a hand-copied binary with `--no-open`, which starts an invisible, uncontrollable server on login. The fix is to publish the background/tray build first, then install through `desktop/install.sh --autostart` and prove the control surface — stop, disable, re-enable, start — with `--status` and `/api/system/status.tray`, never by assertion.
 
 ## License
 

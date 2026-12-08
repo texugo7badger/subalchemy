@@ -16,6 +16,8 @@ import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { embedAssets } from './embed-assets';
+import { embedTray } from './embed-tray';
+import { patchExeIcon } from './patch-exe-icon';
 
 const ROOT = join(import.meta.dir, '..');
 export const OUT_DIR = join(ROOT, 'dist');
@@ -41,6 +43,9 @@ export interface BuildReport {
 
 export function buildTargets(targets: readonly string[]): BuildReport {
   embedAssets();
+  // Tray helpers ride inside the single binary; regenerated before every
+  // compile so node_modules/systray2 and desktop/icons stay the source of truth.
+  embedTray();
   mkdirSync(OUT_DIR, { recursive: true });
 
   const built: string[] = [];
@@ -68,6 +73,25 @@ export function buildTargets(targets: readonly string[]): BuildReport {
     } else {
       // Skip this target, keep the wave going — reported at the end.
       failed.push({ target, exitCode: result.exitCode ?? 1 });
+    }
+  }
+
+  // Every Windows binary gets OUR icon in its PE resource — the .lnk icon is
+  // not enough for Explorer/Task Manager. Runs before checksums so the hashes
+  // describe the shippable, patched bytes.
+  for (const name of built) {
+    if (!name.endsWith('.exe')) continue;
+    try {
+      const result = patchExeIcon(join(OUT_DIR, name));
+      process.stdout.write(
+        `[build-desktop] icon ${result.mode === 'verified' ? 'verified (compile-time)' : 'patched'}: ${name} ` +
+          `(${result.iconsAfter} icon(s), ${result.groupsAfter} group(s))\n`,
+      );
+    } catch (error) {
+      process.stderr.write(
+        `[build-desktop] icon patch failed for ${name}: ${error instanceof Error ? error.message : String(error)}\n`,
+      );
+      failed.push({ target: `windows-icon:${name}`, exitCode: 1 });
     }
   }
 

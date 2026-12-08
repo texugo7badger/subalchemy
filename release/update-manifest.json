@@ -1,6 +1,6 @@
 {
-  "version": "0.1.3",
-  "releasedAt": "2026-12-07T06:38:18.876Z",
+  "version": "0.1.5",
+  "releasedAt": "2026-12-08T21:05:42.401Z",
   "channel": "stable",
   "addonId": "org.subalchemy.addon",
   "manifestUrl": "https://subalchemy.7badger.com/manifest.json",
@@ -9,41 +9,41 @@
       "os": "linux",
       "arch": "x64",
       "file": "subalchemy-linux-x64",
-      "sha256": "606a10b9ab1712a85298df452f40ecb8d95fc9a51b5a82f2af7a4ff872efa8ca",
-      "bytes": 110139568
+      "sha256": "2c572c544665e4274ccbe1c013bf20079f70a0ca0944bd8c4d6fb36516330dfb",
+      "bytes": 125556912
     },
     {
       "os": "linux",
       "arch": "arm64",
       "file": "subalchemy-linux-arm64",
-      "sha256": "797a19ad186c0df5e757b9afe2b0b86216d5a49d918f5f7d27665d3c908b3e57",
-      "bytes": 110218232
+      "sha256": "3ea03917259b5882b30af48e1a1b2eaf958b7eaccf3cedaf6858282359b0962d",
+      "bytes": 125619192
     },
     {
       "os": "darwin",
       "arch": "x64",
       "file": "subalchemy-darwin-x64",
-      "sha256": "ca7b9896045405f94a5fe4c81fde6368d34aeb5311934c810a9d20db756468c1",
-      "bytes": 99168560
+      "sha256": "1e2f66a983f1c96431b1ec3db1695030164a89233462482e3d6a408a6a489770",
+      "bytes": 114585904
     },
     {
       "os": "darwin",
       "arch": "arm64",
       "file": "subalchemy-darwin-arm64",
-      "sha256": "a4bb3b1c8e5a94c209fc265b559547194948a57fdb1e1f509b374899cb1c38c3",
-      "bytes": 90084738
+      "sha256": "77b1532e341e15f886e9b54f1b4cfe24285aec4289e03655db1e56ba6b7ce841",
+      "bytes": 105622530
     },
     {
       "os": "windows",
       "arch": "x64",
       "file": "subalchemy-windows-x64.exe",
-      "sha256": "4f4a2075a4bae1b1c1271d7def01898a92fe5e044560be7e17115f40f44a531a",
-      "bytes": 116300288
+      "sha256": "500e25c687838d09841a5dfd0e68687e5d8e26be7491e70ae146dd8fade20160",
+      "bytes": 131718144
     }
   ],
   "docker": {
     "image": "ghcr.io/texugo7badger/subalchemy",
-    "tag": "v0.1.3"
+    "tag": "v0.1.5"
   },
-  "notes": "v0.1.3 full rebuild (Bun/TS): 5 providers, on-the-fly SRT engine, multi-language results, desktop LAN server, VPS kit, new visual identity. Bilingual notes: release/RELEASE_NOTES.md"
+  "notes": "v0.1.5: Stremio-native subtitle languages (pob/eng) restore subtitle auto-select, and the app is now a real desktop program (background, tray icon, opt-in autostart, secure self-update). Bilingual notes: release/RELEASE_NOTES.md"
 }

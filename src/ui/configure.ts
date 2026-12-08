@@ -136,6 +136,32 @@ ${lanLine}
 }
 
 /**
+ * The "Execução / Execution" group inside the System card. Every value is a
+ * placeholder at render time ("do not guess" rule): app.js fills mode, tray
+ * state and the autostart-written command from GET /api/system/status, and
+ * wires the three actions (open/copy logs, confirmed shutdown, copy the
+ * start command). Server-rendered HTML stays honest without JS.
+ */
+function executionGroup(tr: TFn): string {
+  return `<div class="sys-exec" id="sys-exec" aria-labelledby="exec-h">
+<h3 id="exec-h">${tr('cfg.exec.h2')}</h3>
+<p class="muted sys-exec-lead">${tr('cfg.exec.lead')}</p>
+<p class="bg-line">
+<span class="bg-pill" id="bg-mode" role="status" aria-live="polite">—</span>
+<span class="muted bg-detail" id="bg-detail"></span>
+</p>
+<p class="tray-line" id="bg-tray" role="status" aria-live="polite">—</p>
+<p class="muted tray-hint" id="bg-tray-hint" hidden></p>
+<div class="exec-actions">
+<button type="button" class="btn btn-outline" id="btn-logs">${tr('cfg.exec.btnLogs')}</button>
+<button type="button" class="btn btn-outline btn-stop" id="btn-stop">${tr('cfg.exec.btnStop')}</button>
+<button type="button" class="btn btn-outline" id="btn-copy-start">${tr('cfg.exec.btnCopyStart')}</button>
+</div>
+<p id="exec-status" class="test-result" role="status" aria-live="polite"></p>
+</div>`;
+}
+
+/**
  * System card: what the process IS right now — RSS badge, uptime, identity —
  * plus the opt-in autostart switch. Server renders honest placeholders ("—"
  * for values it cannot know at render time); app.js fills them from
@@ -164,9 +190,53 @@ function systemCard(tr: TFn, port: number): string {
 <label for="allow-autostart">${tr('cfg.sys.autostartLabel')}</label>
 </div>
 <p class="muted sys-autostart-note" id="sys-autostart-note">${tr('cfg.sys.autostartNote')}</p>
+<p class="muted sys-autostart-cmd">${tr('cfg.exec.autostartCmdNote')} <code>${tr('cfg.exec.cmdStart')}</code></p>
 </div>
+${executionGroup(tr)}
 ${tvConnection(tr, port)}
 <p id="sys-live" class="sys-live" role="status" aria-live="polite"></p>
+</section>`;
+}
+
+/**
+ * The "Atualizações / Updates" card — the UI face of runtime/updater.ts.
+ * Server renders the current version plus honest placeholders ("—" for the
+ * latest version, "nunca" for last check: the render cannot know them).
+ * app.js fills status from GET /api/system/update, wires the check button to
+ * POST /api/system/update/check and the confirmed install to
+ * POST /api/system/update/install. The install button is dead until an
+ * update exists and is force-disabled in server mode (compose owns the VPS).
+ * The auto switches reflect the environment contract: daily check default ON,
+ * auto-install default OFF with its warning spelled out.
+ */
+function updateCard(tr: TFn): string {
+  return `<section class="card update-card" id="updates" aria-labelledby="upd-h">
+<h2 id="upd-h"><span class="upd-ring" aria-hidden="true"></span>${tr('cfg.upd.h2')}</h2>
+<p class="muted sys-lead">${tr('cfg.upd.lead')}</p>
+<dl class="sys-facts upd-facts">
+<div class="sys-fact"><dt>${tr('cfg.upd.current')}</dt><dd id="upd-current">v${esc(VERSION)}</dd></div>
+<div class="sys-fact"><dt>${tr('cfg.upd.latest')}</dt><dd id="upd-latest">—</dd></div>
+<div class="sys-fact"><dt>${tr('cfg.upd.lastCheck')}</dt><dd id="upd-last-check">${esc(tr('client.updNever'))}</dd></div>
+</dl>
+<p id="upd-status" class="test-result" role="status" aria-live="polite"></p>
+<div class="upd-actions">
+<button type="button" class="btn btn-outline" id="btn-upd-check" aria-label="${tr('cfg.upd.checkAria')}">${icon('check')} ${tr('cfg.upd.checkBtn')}</button>
+<button type="button" class="btn btn-gold btn-lg" id="btn-upd-install" aria-label="${tr('cfg.upd.installAria')}" hidden>${icon('zap')} ${tr('cfg.upd.installBtn')}</button>
+</div>
+<p id="upd-server-note" class="install-warn" hidden>${esc(tr('cfg.upd.serverNote'))}</p>
+<p id="upd-notes-line" class="muted">${tr('cfg.upd.notes')}: <span id="upd-notes">${esc(tr('cfg.upd.notesNone'))}</span></p>
+<div class="sys-autostart upd-toggles">
+<div class="toggle-row">
+<input id="upd-auto-check" type="checkbox" role="switch" data-update-auto-check aria-checked="true" checked disabled aria-label="${tr('cfg.upd.autoCheckAria')}">
+<label for="upd-auto-check">${tr('cfg.upd.autoCheckLabel')}</label>
+</div>
+<p class="muted sys-autostart-note">${tr('cfg.upd.autoCheckNote')}</p>
+<div class="toggle-row">
+<input id="upd-auto-install" type="checkbox" role="switch" data-update-auto-install aria-checked="false" disabled aria-label="${tr('cfg.upd.autoInstallAria')}">
+<label for="upd-auto-install">${tr('cfg.upd.autoInstallLabel')}</label>
+</div>
+<p class="muted sys-autostart-note upd-install-note">${tr('cfg.upd.autoInstallNote')}</p>
+</div>
 </section>`;
 }
 
@@ -259,6 +329,7 @@ ${languagePicker(locale, tr)}
 ${keyAccordions(tr)}
 ${advancedToggles(tr, allowLegacyDefault)}
 ${systemCard(tr, port)}
+${updateCard(tr)}
 </div>
 <div class="configure-right">
 ${installCard(tr, port)}

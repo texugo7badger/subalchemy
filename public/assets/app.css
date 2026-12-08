@@ -389,6 +389,45 @@ pre[data-copyable] code { color: var(--text); font-weight: 500; }
 .sys-autostart { border-top: 1px solid var(--line); padding-top: 1rem; }
 .sys-autostart .toggle-row { margin-bottom: 0.4rem; }
 .sys-autostart-note { font-size: var(--text-xs); margin: 0; }
+.sys-autostart-cmd { font-size: var(--text-xs); margin: 0.35rem 0 0; }
+.sys-autostart-cmd code { color: var(--accent-strong); }
+
+/* Execution group (Execução) — background mode, tray, lifecycle actions.
+   Same card language: hairline separator, gold status, no new accent. */
+.sys-exec { border-top: 1px solid var(--line); margin-top: 1.2rem; padding-top: 1.1rem; }
+.sys-exec h3 { display: flex; align-items: center; gap: 0.5rem; font-size: 1rem; margin: 0 0 0.2rem; }
+.sys-exec h3::before {
+  content: ""; flex: none; width: 0.55rem; height: 0.55rem; border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 10px var(--gold-glow), 0 0 0 3px color-mix(in srgb, var(--accent) 18%, transparent);
+}
+.sys-exec-lead { font-size: var(--text-sm); margin: 0.2rem 0 0.8rem; }
+.bg-line { display: flex; align-items: center; flex-wrap: wrap; gap: 0.6rem; margin: 0 0 0.55rem; }
+.bg-pill {
+  display: inline-flex; align-items: center; gap: 0.45rem;
+  padding: 0.25rem 0.8rem; border-radius: 999px;
+  border: 1px solid var(--line); background: var(--elevated);
+  font-size: var(--text-sm); font-weight: 600; color: var(--muted);
+}
+.bg-pill::before { content: ""; width: 0.45rem; height: 0.45rem; border-radius: 50%; background: var(--muted); }
+.bg-pill.on {
+  color: var(--accent-strong);
+  border-color: color-mix(in srgb, var(--accent) 55%, var(--line));
+  background: color-mix(in srgb, var(--accent) 9%, var(--elevated));
+  box-shadow: 0 0 14px var(--gold-glow);
+}
+.bg-pill.on::before { background: var(--accent); box-shadow: 0 0 8px var(--gold-glow); }
+.bg-detail { font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.tray-line { font-size: var(--text-sm); font-weight: 600; margin: 0 0 0.2rem; min-height: 1.3em; color: var(--muted); }
+.tray-line.on { color: var(--accent-strong); }
+.tray-line.off { color: #FF9D9D; font-weight: 500; }
+.tray-hint { font-size: var(--text-xs); margin: 0.2rem 0 0.6rem; }
+.exec-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 0.7rem; }
+.exec-actions .btn { padding: 0.45rem 0.9rem; font-size: var(--text-sm); }
+.btn-stop:hover { border-color: #FF9D9D; color: #FF9D9D; }
+.btn-stop:disabled { opacity: 0.5; cursor: not-allowed; }
+#exec-status { min-height: 1.3em; margin-top: 0.55rem; }
+#exec-status.ok { color: var(--accent-strong); }
 .sys-live { font-size: var(--text-sm); color: var(--accent-strong); min-height: 1.3em; margin: 0.7rem 0 0; }
 .sys-live:empty { margin: 0; min-height: 0; }
 
@@ -477,3 +516,37 @@ pre[data-copyable] code { color: var(--text); font-weight: 500; }
 p, li, .lead, .card p, .chip-status, .note { overflow-wrap: break-word; }
 p { text-wrap: pretty; }
 h1, h2, h3 { text-wrap: balance; }
+
+/* ---------- Updates card ---------- */
+.update-card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-lg);
+  padding: var(--sp-card);
+  position: relative;
+  scroll-margin-top: 5rem;
+}
+.update-card::before {
+  content: ""; position: absolute; inset: 0 0 auto; height: 1px;
+  background: linear-gradient(90deg, transparent, var(--gold-glow) 30%, var(--accent) 50%, var(--gold-glow) 70%, transparent);
+  opacity: 0.55; border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  pointer-events: none;
+}
+.update-card h2 { display: flex; align-items: center; gap: 0.55rem; font-size: var(--text-lg); }
+.upd-ring {
+  width: 14px; height: 14px; border-radius: 50%; flex: none;
+  border: 2px solid var(--accent);
+  box-shadow: 0 0 12px var(--gold-glow);
+}
+.upd-facts { margin: 0.9rem 0 0.4rem; }
+.upd-facts .sys-fact dd { color: var(--text); font-weight: 600; }
+.upd-actions { display: flex; flex-wrap: wrap; gap: 0.55rem; margin-top: 0.7rem; }
+.upd-actions .btn { padding: 0.45rem 0.9rem; font-size: var(--text-sm); }
+#upd-status { min-height: 1.4em; }
+#upd-server-note { margin-top: 0.7rem; }
+#upd-notes-line { font-size: var(--text-sm); margin-top: 0.6rem; }
+.upd-toggles { margin-top: 1rem; border-top: 1px solid var(--line); padding-top: 1rem; }
+.upd-toggles .toggle-row { margin-bottom: 0.3rem; }
+.upd-toggles .sys-autostart-note { font-size: var(--text-xs); margin: 0 0 0.7rem; }
+.upd-toggles input[type="checkbox"][role="switch"]:disabled { opacity: 0.85; cursor: not-allowed; }
+.upd-install-note { color: color-mix(in srgb, var(--muted) 80%, #FF9D9D); }
