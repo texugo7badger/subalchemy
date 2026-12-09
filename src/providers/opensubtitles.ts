@@ -426,7 +426,11 @@ export class OpenSubtitlesProvider implements Provider {
 
     const primaryEntries = await this.fetchLegacy(primaryPath, opts);
     if (primaryEntries === null) return [];
-    const primaryCandidates = this.toLegacyCandidates(primaryEntries, query.languages);
+    const primaryCandidates = this.toLegacyCandidates(
+      primaryEntries,
+      query.languages,
+      'legacy-imdb',
+    );
 
     const titlePath = buildLegacyTitlePath(query);
     const needsFallback =
@@ -440,17 +444,21 @@ export class OpenSubtitlesProvider implements Provider {
       titlePath !== primaryPath &&
       opts.signal?.aborted !== true;
 
-    let entries: LegacyEntry[] = primaryEntries;
+    let fallbackEntries: LegacyEntry[] | null = null;
     let queryCount = 0;
     let fallbackRan = false;
 
     if (canFallback && titlePath !== null) {
       try {
-        const fallbackEntries = await this.fetchLegacy(titlePath, opts, deadline);
-        if (fallbackEntries !== null) {
+        const fetched = await this.fetchLegacy(titlePath, opts, deadline);
+        if (fetched !== null) {
+          fallbackEntries = fetched;
           fallbackRan = true;
-          queryCount = this.toLegacyCandidates(fallbackEntries, query.languages).length;
-          entries = dedupeLegacyEntries([...primaryEntries, ...fallbackEntries]);
+          queryCount = this.toLegacyCandidates(
+            fetched,
+            query.languages,
+            'legacy-title-fallback',
+          ).length;
         } else {
           log.warn('legacy title fallback skipped', { reason: 'budget' });
         }
@@ -460,7 +468,26 @@ export class OpenSubtitlesProvider implements Provider {
       }
     }
 
-    const out = this.toLegacyCandidates(entries, query.languages);
+    // Merge by file id with primary rows first (unchanged), then tag each
+    // surviving row with the path that produced it. `dedupeLegacyEntries`
+    // keeps the first occurrence, so object identity tells us the origin.
+    let out = primaryCandidates;
+    if (fallbackRan && fallbackEntries !== null) {
+      const primarySet = new Set<LegacyEntry>(primaryEntries);
+      const merged = dedupeLegacyEntries([...primaryEntries, ...fallbackEntries]);
+      out = [
+        ...this.toLegacyCandidates(
+          merged.filter((entry) => primarySet.has(entry)),
+          query.languages,
+          'legacy-imdb',
+        ),
+        ...this.toLegacyCandidates(
+          merged.filter((entry) => !primarySet.has(entry)),
+          query.languages,
+          'legacy-title-fallback',
+        ),
+      ];
+    }
     const path = fallbackRan && query.imdbId ? 'imdb+query' : query.imdbId ? 'imdb' : 'query';
     log.info('legacy search complete', {
       path,
@@ -512,6 +539,7 @@ export class OpenSubtitlesProvider implements Provider {
   private toLegacyCandidates(
     entries: readonly LegacyEntry[],
     languages: readonly string[],
+    source?: 'legacy-imdb' | 'legacy-title-fallback',
   ): SubtitleCandidate[] {
     const out: SubtitleCandidate[] = [];
     for (const entry of entries) {
@@ -530,6 +558,7 @@ export class OpenSubtitlesProvider implements Provider {
         fileName: entry.SubFileName,
         format: legacyFormat(entry.SubFormat),
         release: entry.MovieReleaseName,
+        ...(source ? { source } : {}),
       });
     }
     return out;

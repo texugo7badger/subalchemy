@@ -23,10 +23,23 @@ describe('env', () => {
       expect(env.requestDeadlineMs).toBe(15_000);
       expect(env.rateLimitPerMin).toBe(90);
       expect(env.maxSubBytes).toBe(26_214_400);
-      expect(env.osAllowLegacy).toBe(0);
+      // The keyless legacy index is the only keyless provider, so server mode
+      // defaults it ON; OS_ALLOW_LEGACY=0 is the explicit opt-out.
+      expect(env.osAllowLegacy).toBe(1);
     } finally {
       if (saved.port !== undefined) process.env.PORT = saved.port;
       if (saved.host !== undefined) process.env.HOST = saved.host;
+    }
+  });
+
+  test('OS_ALLOW_LEGACY=0 still opts a server out of the legacy index', () => {
+    const saved = process.env.OS_ALLOW_LEGACY;
+    process.env.OS_ALLOW_LEGACY = '0';
+    try {
+      expect(loadEnv({ mode: 'server' }).osAllowLegacy).toBe(0);
+    } finally {
+      if (saved === undefined) delete process.env.OS_ALLOW_LEGACY;
+      else process.env.OS_ALLOW_LEGACY = saved;
     }
   });
 

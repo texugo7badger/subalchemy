@@ -48,6 +48,12 @@ export interface SubtitleCandidate {
   trusted?: boolean;
   /** Provider-reported file name, used for episode matching. */
   fileName?: string;
+  /**
+   * Provenance tag for providers that mix several upstream paths (e.g.
+   * `legacy-imdb` vs `legacy-title-fallback`). Carried through to the matcher
+   * so path-specific guards can run without changing provider identity.
+   */
+  source?: string;
 }
 
 /** How a candidate was normalized into clean SRT. */

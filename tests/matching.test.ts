@@ -262,3 +262,69 @@ describe('hard rejection boundaries', () => {
     expect(r.reject).toBe(false);
   });
 });
+
+describe('legacy title fallback identity guard', () => {
+  // No validation on purpose: these cases must be decided by the title gate
+  // and the existing episode gate, never by offset/duration/cue thresholds.
+  const ctx = { title: 'The Vermilion Mask', season: 1, episode: 3 };
+
+  test('(a) another show with a matching episode number is hard-rejected for title', () => {
+    const r = shouldHardReject(
+      cand({
+        source: 'legacy-title-fallback',
+        release: 'House.of.the.Dragon.S01E03.1080p.WEB-DL',
+        fileName: 'House.of.the.Dragon.S01E03.1080p.WEB-DL.srt',
+      }),
+      ctx,
+    );
+    expect(r.reject).toBe(true);
+    expect(r.reason).toContain('title mismatch');
+    expect(r.reason).toContain('another show');
+    // The gate runs before the episode check, so the reason must not blame SxxEyy.
+    expect(r.reason).not.toContain('episode mismatch');
+  });
+
+  test('(b) a title-fallback row for the requested show passes the title gate', () => {
+    const r = shouldHardReject(
+      cand({
+        source: 'legacy-title-fallback',
+        release: 'The.Vermilion.Mask.S01E03.1080p.WEB',
+      }),
+      ctx,
+    );
+    expect(r.reject).toBe(false);
+  });
+
+  test('(c) an untagged candidate with zero title overlap is not touched', () => {
+    const r = shouldHardReject(
+      cand({ release: 'House.of.the.Dragon.S01E03.1080p.WEB-DL' }),
+      ctx,
+    );
+    // Provenance is what scopes the guard: IMDb-linked rows keep today's behaviour.
+    expect(r.reject).toBe(false);
+  });
+
+  test('(d) diacritics are folded before comparing titles', () => {
+    const r = shouldHardReject(
+      cand({ source: 'legacy-title-fallback', release: 'Acao.S01E01.1080p.WEB' }),
+      { title: 'Ação', season: 1, episode: 1 },
+    );
+    expect(r.reject).toBe(false);
+  });
+
+  test('(e) a numeric-only title skips the guard instead of over-rejecting', () => {
+    const r = shouldHardReject(
+      cand({ source: 'legacy-title-fallback', release: 'House.of.the.Dragon.S01E03.1080p' }),
+      { title: '86', season: 1, episode: 3 },
+    );
+    expect(r.reject).toBe(false);
+  });
+
+  test('(f) a request without a title skips the guard', () => {
+    const r = shouldHardReject(
+      cand({ source: 'legacy-title-fallback', release: 'House.of.the.Dragon.S01E03.1080p' }),
+      { season: 1, episode: 3 },
+    );
+    expect(r.reject).toBe(false);
+  });
+});

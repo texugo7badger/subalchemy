@@ -6,6 +6,11 @@
  */
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
+import { loadEnv } from '../src/config/env';
+import {
+  createDefaultProviders,
+  providerBootState,
+} from '../src/providers';
 import { resolveAllowLegacy } from '../src/config/userConfig';
 import {
   AnimeToshoProvider,
@@ -237,5 +242,83 @@ describe('AnimeTosho degrade', () => {
 
     expect(result.subtitles).toEqual([]);
     expect(calls).toBe(0);
+  });
+});
+
+/**
+ * Server-mode keyless default. The public OpenSubtitles legacy index is the
+ * only provider that works with no key, so a keyless server must keep it ON;
+ * OS_ALLOW_LEGACY=0 stays the explicit opt-out. process.env is restored after
+ * every case so nothing leaks into the suites above.
+ */
+const KEYLESS_ENV_KEYS = [
+  'OS_ALLOW_LEGACY',
+  'OS_API_KEY',
+  'SUBDL_API_KEY',
+  'SUBSOURCE_API_KEY',
+  'WYZIE_API_KEY',
+  'ANIMETOSHO_ENABLE',
+] as const;
+
+function withCleanEnv<T>(fn: () => T): T {
+  const saved = new Map<string, string | undefined>(
+    KEYLESS_ENV_KEYS.map((key) => [key, process.env[key]]),
+  );
+  for (const key of KEYLESS_ENV_KEYS) delete process.env[key];
+  try {
+    return fn();
+  } finally {
+    for (const key of KEYLESS_ENV_KEYS) {
+      const value = saved.get(key);
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
+function enabledNames(env: ReturnType<typeof loadEnv>): string[] {
+  return createDefaultProviders(env)
+    .filter((provider) => provider.enabled)
+    .map((provider) => provider.name);
+}
+
+describe('env OS_ALLOW_LEGACY default (keyless server)', () => {
+  test('clean server env defaults legacy ON and enables opensubtitles', () => {
+    withCleanEnv(() => {
+      const env = loadEnv({ mode: 'server' });
+      expect(env.osAllowLegacy).toBe(1);
+      expect(enabledNames(env)).toEqual(['opensubtitles']);
+      expect(providerBootState(env)).toEqual({ enabled: ['opensubtitles'], keylessOnly: true });
+    });
+  });
+
+  test('server with OS_ALLOW_LEGACY=0 has zero providers without keys', () => {
+    withCleanEnv(() => {
+      process.env.OS_ALLOW_LEGACY = '0';
+      const env = loadEnv({ mode: 'server' });
+      expect(env.osAllowLegacy).toBe(0);
+      expect(enabledNames(env)).toEqual([]);
+      expect(providerBootState(env)).toEqual({ enabled: [], keylessOnly: false });
+    });
+  });
+
+  test('server with OS_ALLOW_LEGACY=0 and OS_API_KEY keeps opensubtitles enabled', () => {
+    withCleanEnv(() => {
+      process.env.OS_ALLOW_LEGACY = '0';
+      process.env.OS_API_KEY = 'sk-unit-test';
+      const env = loadEnv({ mode: 'server' });
+      expect(env.osAllowLegacy).toBe(0);
+      expect(enabledNames(env)).toEqual(['opensubtitles']);
+      expect(providerBootState(env).keylessOnly).toBe(false);
+    });
+  });
+
+  test('desktop behaviour is unchanged: ON by default, explicit 0 opts out', () => {
+    withCleanEnv(() => {
+      expect(loadEnv({ mode: 'desktop' }).osAllowLegacy).toBe(1);
+      expect(providerBootState(loadEnv({ mode: 'desktop' })).keylessOnly).toBe(true);
+      process.env.OS_ALLOW_LEGACY = '0';
+      expect(loadEnv({ mode: 'desktop' }).osAllowLegacy).toBe(0);
+    });
   });
 });

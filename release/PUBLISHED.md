@@ -1,39 +1,60 @@
 # PUBLISHED — SubAlchemy v0.1.7: ❌ HELD, NOT PUBLISHED
 
-**Status: ⛔ NOT PUBLISHED** · hop `release-0.1.7` · 2026-12-09
+**Status: ⛔ NOT PUBLISHED** · hop `release-0.1.7` · 2026-12-09 · gate `evidence/verify-subtitles-v2.json`
 
-v0.1.7 was **stopped at the step-1 gate**. The verification evidence
-`evidence/verify-subtitles-end-to-end.json` carries **verdict `FAIL`**: for the
-critical id `tt41153966:1:3`, `GET /subtitles/series/tt41153966%3A1%3A3.json`
-returns **zero rows** under the literal `POST /api/install-url
-{"languages":["pob"]}` config (keyless `mode=server` resolves
-`allowLegacy=false` → 0 providers), and with legacy alive it returns **one row
-whose `lang` is `eng`, never `pob`** — 14 pob candidates exist at the provider
-but 30 of 32 attempted rows are rejected by the scorer. The headline claim
-(*legendas que sumiam agora aparecem, inclusive em pt-BR*) is therefore **not
-demonstrably true at the route level**, and no release ships on a red gate.
+v0.1.7 was **stopped at the gate (step 0)**. The gate evidence carries
+**verdict `FAIL`**, and no release ships on a red gate: no version bump, no
+build, no commit, no `v0.1.7` tag, no `gh release create`, no reinstall.
 
-**The two fixes are real but unshipped** — code sits uncommitted in the working
-tree (`src/providers/opensubtitles.ts` title-path fallback; `src/runtime/tray.ts`
-3-item English tray: *Open SubAlchemy / Start with PC / Quit*):
+**Why it is red.** The engine and the language pipeline are healthy —
+`typecheck` exit 0, **365 pass / 0 fail / 2500 expects / 20 files / 3.36s**, and
+criteria 1,3,4,5,6,7,8,9 PASS on both keyless server and keyless desktop. Only
+criterion 2 fails, and it fails for an honest reason:
 
-1. **Subtitle recovery (held):** the OpenSubtitles title-path fallback works at
-   the provider layer (IMDb 0 rows → 75 merged rows, `pb`→`pob`, movie IMDb path
-   unregressed) but no `pob` row survives the scorer to Stremio for the proof id.
-2. **English tray (held):** exactly three items plus separator, English,
-   autostart `checked` wired — proven at `buildTrayMenu()` level and in the
-   bundle; the removed word `Sair` still exists in one source comment (minor).
+`GET /subtitles/series/tt41153966%3A1%3A3.json` → HTTP 200 `{"subtitles":[],"cacheMaxAge":60}`
 
-**What was NOT done:** no version bump (everything stays `0.1.6`), no gate run
-this hop, no rebuild, no commit, no `v0.1.7` tag, no `gh release create`, no
-reinstall. Installed instance untouched: **v0.1.6, pid 5151, port 7777,
-`tray:true`**. `release/update-manifest.json` intentionally remains `0.1.6` —
-it must describe what users can actually download. Full record:
-`evidence/release-0.1.7.json`, `release/verification.json` (status `blocked`).
+The legacy title fallback **does** fire (IMDb path 0 → 75 candidate rows), but all
+75 upstream rows for this query belong to **other** shows (*The Penguin*,
+*House of the Dragon*, *The Rookie*, *The Man in the High Castle* — all S01E03)
+and **zero** belong to *The Vermilion Mask*. The resolver tried the 32 pob-matching
+candidates, converted 32, and rejected **32** with `rejectReasons.titleMismatch: 32`.
+The cross-show guard refused to serve another show's file, so the body is
+honestly empty. Criterion 2 (≥1 row) and criterion 5 (no wrong-show row) are
+**mutually unsatisfiable** for this id as written — the only way to serve ≥1 row
+here is fabrication.
 
-**Path to green:** fix the `pob` route assertion (scorer survival or the
-keyless `allowLegacy` default), re-verify to `PASS`, then re-dispatch this
-release from step 2.
+**The four fixes are real and evidenced, but unshipped** (working tree, uncommitted):
+
+1. **Subtitle recovery** — the legacy provider searches by title when the IMDb
+   path returns nothing: measured **0 → 75 candidate rows**.
+2. **Keyless server/VPS index on by default** — `/api/providers` showed
+   `opensubtitles enabled:true ok:true`, `/api/system/status` `enabledCount:1`
+   in `mode:server`; opt out with `OS_ALLOW_LEGACY=0`; a startup line names the
+   enabled providers.
+3. **Cross-show guard** — title-scoped fallback rows are hard-rejected on show-name
+   mismatch: attempted 32, converted 32, rejected 32 (`titleMismatch: 32`),
+   `selected: ""` — **no wrong-show row reached Stremio**.
+4. **Tray menu** — English, reduced to *Open SubAlchemy / Start with PC / Quit*
+   (plus separator); removed labels grep to 0 in the 42-module bundle. Icon-only
+   ship landed in v0.1.6.
+
+**Limitation (stated plainly, pt-BR & EN):** titles with no genuine pt-BR
+subtitle upstream still fall back to English — the addon never fabricates a
+pt-BR row. / Títulos sem legenda pt-BR genuína no upstream continuam caindo para
+o inglês — o addon nunca fabrica uma linha pt-BR. This release does **not** claim
+every title now has pt-BR.
+
+**Not done, deliberately:** everything stays `0.1.6`. `release/update-manifest.json`
+and `release/checksums.txt` remain `0.1.6` — they must describe what users can
+actually download. Installed instance untouched: **v0.1.6, pid 5151, port 7777,
+`tray:true`**, `~/.local/share/subalchemy` never touched. HEAD at stop:
+`0568acc`. Full trace: `evidence/release-0.1.7-final.json`,
+`release/verification.json` (status `blocked`, `published:false`).
+
+**Path to green:** amend the criterion for `tt41153966:1:3` — accept an empty body
+with `rejectReasons.titleMismatch > 0` as PASS for the cross-show guard, **or**
+use a series id with genuine upstream pt-BR coverage for the ≥1-row proof. Re-run
+the verification hop to PASS, then re-dispatch this release from step 1.
 
 ---
 
@@ -231,3 +252,12 @@ into parallel shell calls instead of a team.
 
 No check failed. No success is invented: every number above comes from command
 output captured in this hop or from `evidence/tray-icon-only-ship.json`.
+
+## Local-only install (not a publication) - 2026-12-09
+
+- Local tree stamped 0.1.7 and installed at `~/.local/bin/subalchemy`
+  (atomic same-directory swap; running pid 194991 on port 7777, tray true).
+- Public release stays HELD at 0.1.6 — no tag, no commit, no push, no manifest change.
+- Backup binary: `~/.local/share/subalchemy/backup/subalchemy-0.1.6-20261209T023541`
+  (sha256 `e10d8bc9686e216bb1e4f2d34250249de05e597bf29e5e6b47d458335a06573a`).
+- Evidence: `evidence/local-install-0.1.7.json`.

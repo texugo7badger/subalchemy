@@ -275,8 +275,29 @@ describe('opensubtitles legacy title fallback', () => {
     expect(subtitles.map((s) => (s as SubtitleCandidate).language).sort()).toEqual(['eng', 'pob']);
   });
 
-  test('dedupes by IDSubtitleFile when both paths return the same file', async () => {
-    const shared = {
+  test('tags each row with the path that produced it', async () => {
+    mock((url) => {
+      if (url.includes('imdbid-')) {
+        return json([{
+          IDSubtitle: '11', IDSubtitleFile: '9011', ISO639: 'eng',
+          SubDownloadLink: 'https://dl/9011', SubFormat: 'srt',
+        }]);
+      }
+      return json([{
+        IDSubtitle: '12', IDSubtitleFile: '9012', ISO639: 'pob',
+        SubDownloadLink: 'https://dl/9012', SubFormat: 'srt',
+        MovieReleaseName: 'House.of.the.Dragon.S01E03',
+      }]);
+    });
+
+    const provider = new OpenSubtitlesProvider({ allowLegacy: true, throttleMs: 0 });
+    const { subtitles } = await provider.search(titleQuery());
+    const tags = new Map(subtitles.map((s) => [s.id, (s as SubtitleCandidate).source]));
+    expect(tags.get('os-11')).toBe('legacy-imdb');
+    expect(tags.get('os-12')).toBe('legacy-title-fallback');
+  });
+
+  test('dedupes by IDSubtitleFile when both paths return the same file', async () => {    const shared = {
       IDSubtitle: '55', IDSubtitleFile: '8123', ISO639: 'ptg',
       SubDownloadLink: 'https://dl/8123', SubFileName: 'same.srt',
       SubFormat: 'srt', MovieReleaseName: 'Same.Release',

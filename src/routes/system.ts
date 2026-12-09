@@ -32,7 +32,7 @@ import { convertToSrt } from '../converters';
 import { capRequestedLanguages, getLanguageName, stremioLang } from '../matching/languages';
 import { getCinemetaMeta } from '../meta/cinemeta';
 import { getKitsuTitle } from '../meta/kitsu';
-import { createProviderManager } from '../providers';
+import { createDefaultProviders, createProviderManager } from '../providers';
 import { isValidUid } from '../store/userConfigStore';
 import type { SubtitleStore } from '../store/subtitleStore';
 import {
@@ -100,6 +100,8 @@ export interface SystemStatus {
   autostart: AutostartStatus;
   /** Live tray state: supported/running/reason, set by runtime/tray.ts. */
   tray: TrayStatus;
+  /** How many subtitle providers are enabled this boot (0 = dead addon). */
+  enabledCount: number;
 }
 
 /** Input handed to the (default or injected) self-test resolver. */
@@ -180,6 +182,7 @@ export function isInstalledBinary(meta: AppMeta): boolean {
 
 export async function systemStatus(env: AppEnv, meta: AppMeta): Promise<SystemStatus> {
   const sample = sampleProcess();
+  const enabledCount = createDefaultProviders(env).filter((provider) => provider.enabled).length;
   return {
     version: VERSION,
     platform: osPlatform(),
@@ -202,6 +205,7 @@ export async function systemStatus(env: AppEnv, meta: AppMeta): Promise<SystemSt
     isInstalledBinary: isInstalledBinary(meta),
     autostart: getAutostartStatus(env),
     tray: getTrayStatus(),
+    enabledCount,
   };
 }
 

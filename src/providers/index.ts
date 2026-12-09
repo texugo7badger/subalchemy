@@ -65,6 +65,27 @@ export function createDefaultProviders(env: AppEnv): Provider[] {
   ];
 }
 
+export interface ProviderBootState {
+  /** Provider names that will actually be called this boot, in fan-out order. */
+  enabled: string[];
+  /** True when the keyless OpenSubtitles legacy index is the only live source. */
+  keylessOnly: boolean;
+}
+
+/**
+ * Boot visibility facts, computed once at startup (never per request): which
+ * providers are enabled, and whether the only reason anything is alive is the
+ * keyless public legacy index.
+ */
+export function providerBootState(env: AppEnv): ProviderBootState {
+  const enabled = createDefaultProviders(env)
+    .filter((provider) => provider.enabled)
+    .map((provider) => provider.name);
+  const keylessOnly =
+    enabled.length === 1 && enabled[0] === 'opensubtitles' && !env.osApiKey && env.osAllowLegacy === 1;
+  return { enabled, keylessOnly };
+}
+
 /** Manager wired from AppEnv: provider + global deadlines from config. */
 export function createProviderManager(env: AppEnv): ProviderManager {
   return new ProviderManager(createDefaultProviders(env), {

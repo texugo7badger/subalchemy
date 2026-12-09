@@ -46,6 +46,7 @@ interface StatusBody {
   binaryPath: string;
   isInstalledBinary: boolean;
   autostart: AutostartBody;
+  enabledCount: number;
 }
 
 const dataDir = mkdtempSync(join(tmpdir(), 'subalchemy-system-'));
@@ -137,6 +138,13 @@ describe('GET /api/system/status', () => {
     expect(isLoopbackHost('127.0.0.1')).toBe(true);
     expect(isLoopbackHost('localhost')).toBe(true);
     expect(isLoopbackHost('0.0.0.0')).toBe(false);
+  });
+
+  test('reports how many providers are enabled this boot', async () => {
+    const { body } = await getStatus();
+    expect(Number.isInteger(body.enabledCount)).toBe(true);
+    // This probe env sets OpenSubtitles + SubDL + SubSource + Wyzie keys.
+    expect(body.enabledCount).toBeGreaterThanOrEqual(4);
   });
 
   test('autostart reports the real dev-mode state (bun test runs the interpreter)', async () => {

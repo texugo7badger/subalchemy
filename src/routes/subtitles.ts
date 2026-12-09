@@ -19,6 +19,7 @@ import { resolveAllowLegacy } from '../config/userConfig';
 import { convertToSrt, type ConvertResult } from '../converters';
 import { applySelect, languageMatches } from '../matching';
 import { capRequestedLanguages, iso6391, stremioLang } from '../matching/languages';
+import type { SelectionRejection } from '../matching/select';
 import type { MatchCandidate } from '../matching/score';
 import { getCinemetaMeta } from '../meta/cinemeta';
 import { getKitsuTitle } from '../meta/kitsu';
@@ -223,6 +224,28 @@ function orderCandidates(
   return out;
 }
 
+/**
+ * Bucket hard rejections for the one-line resolver log. Reasons are emitted by
+ * `shouldHardReject` with stable prefixes; anything unknown lands in `other`
+ * so a new gate is visible in the log instead of silently uncounted.
+ */
+export function rejectReasonBuckets(
+  rejected: readonly SelectionRejection[],
+): Record<'titleMismatch' | 'episode' | 'duration' | 'offset' | 'cues' | 'other', number> {
+  const buckets = { titleMismatch: 0, episode: 0, duration: 0, offset: 0, cues: 0, other: 0 };
+  for (const row of rejected) {
+    const reason = row.reason;
+    if (reason.startsWith('title mismatch')) buckets.titleMismatch += 1;
+    else if (reason.startsWith('episode mismatch')) buckets.episode += 1;
+    else if (reason.startsWith('first cue')) buckets.offset += 1;
+    else if (reason.startsWith('duration ratio')) buckets.duration += 1;
+    else if (reason.includes('cue(s) <')) buckets.cues += 1;
+    else if (/duration </.test(reason)) buckets.duration += 1;
+    else buckets.other += 1;
+  }
+  return buckets;
+}
+
 interface ConvertManyOptions {
   deadline: number;
   expectedDurationMs?: number;
@@ -381,6 +404,7 @@ async function handleSubtitles(
         release: item.source.release,
         releaseName: item.source.release,
         fileName: item.source.fileName,
+        source: item.source.source,
         format: item.meta.sourceFormat,
         hearingImpaired: item.source.hearingImpaired,
         retimed: item.meta.warnings.some((warning) => warning.startsWith('retimed:')),
@@ -450,6 +474,7 @@ async function handleSubtitles(
       attempted: ordered.length,
       converted: converted.length,
       rejected: selection.rejected.length,
+      rejectReasons: rejectReasonBuckets(selection.rejected),
       selected: subtitles.map((row) => `${row.lang}:${row.id}`).join(','),
     });
 

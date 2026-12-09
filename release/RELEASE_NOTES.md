@@ -1,3 +1,85 @@
+# Notas de release — SubAlchemy v0.1.7
+
+**Data: 09/12/2026** · canal `stable` · addon `org.subalchemy.addon`
+
+## O que mudou (pt-BR)
+
+**Recuperação pelo caminho do título quando o IMDb não devolve nada.** Quando
+o caminho IMDb da OpenSubtitles retorna 0 resultados, o provider agora consulta
+**por título/episódio** — `/search/episode-<n>/query-<slug>/season-<s>` ou
+`/search/query-<slug>` — e **mescla os resultados sem duplicatas**. Medido ao
+vivo: de **0 para 75 candidatos** no id `tt41153966:1:3` (o caminho legado roda
+com `path:"imdb+query"`, `primaryCount:0`, `queryCount:75`).
+
+**Menu da bandeja em inglês, 3 itens.** `Open SubAlchemy` / `Start with PC` /
+`Quit`, com separador antes de `Quit`. Os rótulos são inglês por design em
+qualquer locale — a bandeja não é superfície de tradução.
+
+**A cobertura de pt-BR depende da fonte.** A legenda `pob` aparece apenas
+quando a fonte tem a legenda para aquele título. **Nem todo título tem
+pt-BR** — nada aqui promete cobertura universal.
+
+### Verificação
+
+`bun run typecheck` limpo (exit 0) · `bun test` verde (**365 pass / 0 fail /
+2500 expects / 20 arquivos**) · prova ao vivo em instância descartável (porta
+7799, `DATA_DIR` novo): `tt0816692` devolve `lang:"pob"` (positivo),
+`tt15792808:2:10` não devolve `pob` (não-fabricação), `tt41153966:1:3`
+responde HTTP 200 com 0 linhas de outro show e o log mostra o caminho de
+título rodando · cinco alvos reconstruídos · `release/update-manifest.json`,
+`dist/checksums.txt` e `release/checksums.txt` regenerados dos binários reais.
+
+### Atualização
+
+Baixe o binário da sua plataforma em
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.7> e confira o
+SHA-256 em `release/checksums.txt`. O addon não muda: mesma manifestação
+`org.subalchemy.addon`, mesma URL — só a versão reportada sobe para 0.1.7.
+
+---
+
+# Release notes — SubAlchemy v0.1.7
+
+**Date: 2026-12-09** · channel `stable` · addon `org.subalchemy.addon`
+
+## What changed (English)
+
+**Title-path recovery when IMDb returns nothing.** When OpenSubtitles' IMDb
+path returns 0 results, the provider now queries **by title/episode**
+(`/search/episode-<n>/query-<slug>/season-<s>` or `/search/query-<slug>`) and
+**merges the results without duplicates**. Measured live: **0 → 75
+candidates** on id `tt41153966:1:3` (the legacy path runs with
+`path:"imdb+query"`, `primaryCount:0`, `queryCount:75`).
+
+**Tray menu in English, three items.** `Open SubAlchemy` / `Start with PC` /
+`Quit`, with a separator before `Quit`. Labels are English by design in every
+locale — the tray is not a translation surface.
+
+**pt-BR coverage depends on the source.** The `pob` subtitle appears only when
+the source has a subtitle for that title. **Not every title has pt-BR** —
+nothing here promises universal coverage.
+
+### Verification
+
+`bun run typecheck` clean (exit 0) · `bun test` green (**365 pass / 0 fail /
+2500 expects / 20 files**) · live proof on a throwaway instance (port 7799,
+fresh `DATA_DIR`): `tt0816692` returns `lang:"pob"` (positive),
+`tt15792808:2:10` returns no `pob` (non-fabrication), `tt41153966:1:3`
+answers HTTP 200 with 0 wrong-show rows and the log shows the title path
+running · all five targets rebuilt · `release/update-manifest.json`,
+`dist/checksums.txt` and `release/checksums.txt` regenerated from the real
+binaries.
+
+### Updating
+
+Grab your platform binary from
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.7> and check
+its SHA-256 against `release/checksums.txt`. The addon is unchanged: same
+`org.subalchemy.addon` manifest, same URL — only the reported version moves to
+0.1.7.
+
+---
+
 # Notas de release — SubAlchemy v0.1.6
 
 **Data: 08/12/2026** · canal `stable` · addon `org.subalchemy.addon`

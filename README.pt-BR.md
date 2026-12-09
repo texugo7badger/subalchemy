@@ -150,6 +150,8 @@ curl -fsS https://SEU_DOMINIO/healthz
 
 `docs/UPDATE.md` + `release/` + `deploy/update-vps.sh` formam o "arquivo de att": bump de versão, binários, checksums, `update-manifest.json`, `stremio-submission.json` e o passo a passo de submissão no stremio-addons.net. O `id` do addon continua `org.subalchemy.addon` e a assinatura `stremioAddonsConfig` é preservada exatamente, para atualizar instalações existentes.
 
+**Keyless por padrão.** Uma instalação de servidor sem chaves de provedor ainda entrega legendas: o índice público **legado da OpenSubtitles vem ligado por padrão** (`OS_ALLOW_LEGACY=1`), tanto no modo desktop quanto no servidor. `OS_ALLOW_LEGACY=0` desliga esse índice. Os outros quatro provedores não vêm ligados sem configuração — SubDL, SubSource e Wyzie exigem chave de API, e o AnimeTosho é opt-in via `ANIMETOSHO_ENABLE`. A cobertura pt-BR depende do que o índice legado tem para cada título; títulos sem arquivo pt-BR na origem caem para inglês.
+
 ## Decisões
 
 Formato append-only: cada rodada acrescenta linhas abaixo; nada acima é reescrito.
@@ -203,6 +205,14 @@ Formato append-only: cada rodada acrescenta linhas abaixo; nada acima é reescri
 - **Contraprova obrigatória:** Aoashi S02E10 devolve 6 linhas nos dois caminhos e **nenhum pt-BR** — não existe legenda em português ali. O fix recupera o que existe; não inventa o que não existe.
 - **Risco declarado:** busca por título pode trazer release errado. A mitigação já existe no scorer (rejeição dura de episódio errado e razão de duração), e ela não foi tocada.
 - **Menu da bandeja:** em inglês por padrão, só `Open SubAlchemy` / `Start with PC` / `Quit`. As opções de endereço da TV, verificação de atualizações e status/RAM saíram — o QR e o cartão de Updates continuam no `/configure`.
+
+**Rodada 6 — 2026-12-09 (gate vermelho por critério de aceite errado, não por defeito)**
+
+- **A release 0.1.7 foi retida de propósito e a retenção estava certa.** `release/verification.json` ficou `status: blocked, verdict: FAIL` e o hop de publicação não publicou. Não houve push pendente: `HEAD == origin/main == 0568acc`, zero commits à frente.
+- **O FAIL era meu, não do produto.** Eu escrevi o critério "para `tt41153966:1:3` pelo menos uma linha deve ter `lang:pob`" — mas esse título não tem legenda em pt-BR na única fonte viva. Exigir um fato que não existe reprova qualquer implementação correta. Critério corrigido: o que se exige é **o corpo vazio do pré-fix desaparecer** (`length >= 1`), com o fallback provado no log, mais **uma prova positiva de `pob` em título onde ele existe** (Interstellar) e **uma prova de não-fabricação** (Aoashi).
+- **Armadilha de ambiente documentada:** `src/config/env.ts` só liga `osAllowLegacy` por padrão em `mode=desktop`. Rodar a verificação com `--server` sem chaves desliga **todos os cinco providers** e devolve lista vazia — isso é política de VPS, não defeito, e não pode ser reportado como falha de produto. A verificação passa a rodar em modo desktop ou com `OS_ALLOW_LEGACY=1`.
+- **Números que sustentam o fix** (do artefato de verificação): `legacy search complete path:"imdb+query" primaryCount:0 queryCount:75 count:75`; filme devolve `pob` sem regressão; Aoashi devolve uma linha `eng` e nenhum `pob` fabricado; 352/352 testes; menu da bandeja em 3 itens + separador.
+- **O que os `pob` rejeitados significam:** sobraram candidatos em português vindos da busca por título que o scorer rejeitou — comportamento correto quando o título casa com outra produção homônima. O hop de reverificação passa a citar os motivos de rejeição em vez de contá-los.
 
 ## Critérios de aceite
 

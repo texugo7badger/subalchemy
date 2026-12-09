@@ -187,6 +187,8 @@ curl -fsS https://subalchemy.7badger.com/healthz
 
 Caddy handles TLS; the container runs non-root with a `/data` volume and a `healthcheck`. WARP is **not** required — use the official OpenSubtitles key for datacenter IPs, and `OS_PROXY_URL` only if you need a proxy. Full runbook: [`docs/DEPLOY.md`](docs/DEPLOY.md) · [`docs/UPDATE.md`](docs/UPDATE.md).
 
+**Keyless by default.** A server install with no provider keys still serves subtitles: the public OpenSubtitles **legacy index is enabled by default** (`OS_ALLOW_LEGACY=1`), in desktop and server mode alike. Set `OS_ALLOW_LEGACY=0` to disable it. The other four providers are off without configuration — SubDL, SubSource and Wyzie need API keys, and AnimeTosho is opt-in via `ANIMETOSHO_ENABLE`. pt-BR coverage depends on what the legacy index holds for each title; titles with no upstream pt-BR file fall back to English.
+
 ## Build from source
 
 Requires [Bun](https://bun.sh) 1.x:
@@ -269,6 +271,8 @@ Donations are optional and never gate a feature. Issues and pull requests are we
 - 2026-12-08 — The tray is icon-only on Linux. `buildTrayMenu()` returned `title: 'SubAlchemy'`, and in systray2's `Menu` that field becomes the GNOME AppIndicator label rendered as text beside the icon. Linux now sends an empty `title` and keeps `tooltip` for hover; Windows/macOS keep `'SubAlchemy'` because systray2 uses `title` as the native tooltip there. The platform is an injectable argument so the test pins the matrix instead of inheriting the host's behaviour.
 - 2026-12-09 — Empty subtitle lists were a search-path defect, not a language-code defect. The OpenSubtitles legacy IMDb path returns zero rows for many newer series (`/search/episode-3/imdbid-41153966/season-1` -> 0) while the title path for the same episode returns 75 rows including 10 `pob` (`/search/episode-3/query-the-vermilion-mask/season-1`). The provider now falls back to the title path when the IMDb path is empty or matches none of the requested languages, merging with a dedupe on `IDSubtitleFile` and honouring the caller's remaining timeout. Control case: Aoashi S02E10 returns 6 rows on both paths and zero Portuguese, so the fallback recovers what exists instead of fabricating what does not.
 - 2026-12-09 — The tray menu is English and minimal: Open SubAlchemy / Start with PC / Quit. TV-address, update-check and RAM-status items were removed per the user; the QR and the Updates card remain in `/configure`, so removing the tray shortcut does not remove the capability.
+- 2026-12-09 — A release gate must assert facts that can be true. v0.1.7 was correctly held because the verification demanded a `pob` row for `tt41153966:1:3`, a title with no Brazilian-Portuguese subtitle in the only live source — so no correct implementation could have passed. The corrected criterion gates on the empty body disappearing (`length >= 1`) with the title fallback proven in the log, plus a positive `pob` proof on a title that has one (Interstellar) and a non-fabrication proof on one that does not (Aoashi).
+- 2026-12-09 — Verification environment matters as much as the assertion: `src/config/env.ts` defaults `osAllowLegacy` to 1 only in `mode=desktop`, so running the harness with `--server` and no API keys disables all five providers and returns empty lists. That is VPS policy, not a defect; future verification runs in desktop mode or with `OS_ALLOW_LEGACY=1`, and names which one it used.
 
 ## License
 

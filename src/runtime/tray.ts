@@ -431,7 +431,7 @@ type NativeCtor = new (config: unknown) => NativeTray;
 export interface TrayOptions {
   port: number;
   dataDir: string;
-  /** Graceful close: called by "Sair" after the icon is torn down. */
+  /** Graceful close: called by "Quit" after the icon is torn down. */
   onQuit: () => void;
   info?: (message: string) => void;
   warn?: (message: string) => void;

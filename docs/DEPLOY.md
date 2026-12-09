@@ -6,6 +6,16 @@ sidecar WARP opcional. Comandos rodam na VPS (Linux) salvo indicação.
 
 ## 1. Pré-requisitos
 
+**Modo keyless (sem chaves).** Uma instalação de servidor sem nenhuma chave de
+provedor ainda entrega legendas: o índice público **legado da OpenSubtitles vem
+ligado por padrão** (`OS_ALLOW_LEGACY=1`), no desktop e no servidor. Defina
+`OS_ALLOW_LEGACY=0` para desligá-lo (modo API-only). Os outros quatro provedores
+não vêm ligados sem configuração — SubDL, SubSource e Wyzie exigem chave de API,
+e o AnimeTosho é opt-in via `ANIMETOSHO_ENABLE`. A cobertura pt-BR depende do que
+o índice legado tem para cada título; títulos sem arquivo pt-BR na origem caem
+para inglês. O boot registra `keyless_mode` quando só o índice legado está ativo
+e `providers_disabled` quando nenhum provedor está habilitado.
+
 - VPS Linux com `docker` + plugin `docker compose` v2
   (`docker compose version` deve responder).
 - Domínio apontado para o IP da VPS (ex.: `subalchemy.7badger.com`).

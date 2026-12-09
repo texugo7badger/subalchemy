@@ -11,6 +11,7 @@
 import { ADDON_ID, APP_NAME, VERSION } from '../config/constants';
 import { loadEnv, type EnvOverrides } from '../config/env';
 import { createLogger } from '../logging/logger';
+import { providerBootState } from '../providers';
 import { createApp } from '../server';
 import type { AppEnv, AppMeta, RuntimeMode } from '../types';
 import { disable as disableAutostart, enable as enableAutostart, status as autostartStatus } from './autostart';
@@ -376,6 +377,22 @@ export async function runCli(argv: string[]): Promise<void> {
   };
 
   const { app, services } = createApp(env, meta, logger);
+
+  // Boot visibility: exactly one line, never per request. Without this a
+  // keyless server with the legacy index off looks healthy while answering
+  // every /subtitles call with the empty body.
+  const bootProviders = providerBootState(env);
+  if (bootProviders.enabled.length === 0) {
+    logger.warn('providers_disabled', {
+      remedy:
+        'set OS_API_KEY / SUBDL_API_KEY / SUBSOURCE_API_KEY / WYZIE_API_KEY, or OS_ALLOW_LEGACY=1',
+    });
+  } else if (bootProviders.keylessOnly) {
+    logger.info('keyless_mode', {
+      providers: bootProviders.enabled.join(','),
+      note: 'no API key configured — keyless public legacy index only',
+    });
+  }
 
   let server: ReturnType<typeof Bun.serve>;
   let boundPort: number;

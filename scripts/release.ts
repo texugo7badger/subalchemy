@@ -175,10 +175,10 @@ function collectArtifacts(): { artifacts: Artifact[]; missing: string[] } {
 
 function writeUpdateManifest(version: string, artifacts: Artifact[], missing: string[]): string {
   const notes =
-    `v${version}: the tray is icon-only on Linux — the AppIndicator label ` +
-    'beside the icon is gone, the hover tooltip stays, Windows/macOS keep ' +
-    'their native title — and the compiled binary starts its tray again ' +
-    '(nested systray2 default unwrapped). ' +
+    `v${version}: subtitle title-path recovery — when the IMDb path returns ` +
+    'nothing, OpenSubtitles now queries by title/episode and merges results ' +
+    'without duplicates (measured 0 -> 75 candidates) — and the tray menu is ' +
+    'English with three items (Open SubAlchemy / Start with PC / Quit). ' +
     (missing.length > 0 ? `Pending binaries: ${missing.join(', ')}. ` : '') +
     'Bilingual notes: release/RELEASE_NOTES.md';
 

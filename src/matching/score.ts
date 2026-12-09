@@ -175,6 +175,56 @@ function normalizedTokens(value: string): string[] {
 
 const TITLE_STOPWORDS = new Set(['the', 'a', 'an', 'of', 'and', 'to', 'in', 'on', 'for', 'with']);
 
+/**
+ * Stopwords ignored by the legacy title-identity gate. Wider than
+ * `TITLE_STOPWORDS` on purpose: OpenSubtitles rows arrive in many languages,
+ * and a request title must be compared against them without the articles
+ * doing the matching.
+ */
+const TITLE_GATE_STOPWORDS = new Set([
+  'the', 'a', 'an', 'of', 'and', 'or', 'to', 'in', 'on',
+  'der', 'die', 'das', 'el', 'la', 'los', 'las',
+  'de', 'da', 'do', 'du', 'le', 'les', 'un', 'une',
+]);
+
+/** Provenance tag that marks a row as coming from the legacy title search. */
+const LEGACY_TITLE_FALLBACK_SOURCE = 'legacy-title-fallback';
+
+/**
+ * Fold a title or release name into comparable identity tokens: lowercase,
+ * strip diacritics (NFD + combining marks), split on any non-alphanumeric,
+ * drop stopwords, tokens shorter than 2 chars and pure numbers.
+ */
+export function titleIdentityTokens(value: string): string[] {
+  return value
+    .normalize('NFD')
+    .replace(/[\u0300-\u036f]/g, '')
+    .toLowerCase()
+    .split(/[^\p{L}\p{N}]+/u)
+    .filter(
+      (token) =>
+        token.length >= 2 && !TITLE_GATE_STOPWORDS.has(token) && !/^\d+$/.test(token),
+    );
+}
+
+/**
+ * Title-identity gate, scoped to the legacy title fallback only.
+ *
+ * That search matches the *episode number* more than the show, so it returns
+ * other series' subtitles for the same SxxEyy. Reject when the request title
+ * shares no significant token with the row. Skipped when the request title
+ * yields no significant token (never over-reject) and never applied to
+ * IMDb-linked rows, whose SxxEyy match is trustworthy.
+ */
+function isTitleMismatch(candidate: MatchCandidate, title: string | undefined): boolean {
+  if (candidate.source !== LEGACY_TITLE_FALLBACK_SOURCE) return false;
+  if (typeof title !== 'string' || title.trim().length === 0) return false;
+  const wanted = titleIdentityTokens(title);
+  if (wanted.length === 0) return false;
+  const have = new Set(titleIdentityTokens(candidateHaystack(candidate)));
+  return !wanted.some((token) => have.has(token));
+}
+
 const RESOLUTION_RE = /\b(2160p|1440p|1080p|720p|480p|4k)\b/i;
 const SOURCE_RE = /\b(blu-?ray|bdrip|brrip|remux|web-?dl|web-?rip|web|hdtv|dvdrip|dvd)\b/i;
 
@@ -387,6 +437,14 @@ export function shouldHardReject(
 ): Rejection {
   const season = ctx.season ?? null;
   const episode = ctx.episode ?? null;
+  // Title identity first, so the logged reason names the real defect instead of
+  // the (correct) episode number that the legacy title search happened to hit.
+  if (isTitleMismatch(candidate, ctx.title)) {
+    return {
+      reject: true,
+      reason: 'title mismatch — legacy fallback row belongs to another show',
+    };
+  }
   if (season != null && episode != null) {
     const detection = detectEpisode(candidateHaystack(candidate), season, episode);
     if (detection.score === 0) {

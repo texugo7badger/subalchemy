@@ -90,7 +90,11 @@ export function loadEnv(overrides: EnvOverrides = {}): AppEnv {
     requestDeadlineMs: num(env.REQUEST_DEADLINE_MS, 15_000),
     rateLimitPerMin: num(env.RATE_LIMIT_PER_MIN, 90),
     maxSubBytes: num(env.MAX_SUB_BYTES, 26_214_400),
-    osAllowLegacy: bool01(env.OS_ALLOW_LEGACY, mode === 'desktop' ? 1 : 0),
+    // The public OpenSubtitles legacy index is the only keyless provider, so a
+    // keyless server is otherwise dead (zero enabled providers, empty subtitle
+    // bodies). Default it ON in both modes; OS_ALLOW_LEGACY=0 stays the
+    // explicit opt-out for API-only VPS installs.
+    osAllowLegacy: bool01(env.OS_ALLOW_LEGACY, 1),
     encryptionKey: str(env.ENCRYPTION_KEY),
     osApiKey: str(env.OS_API_KEY),
     osProxyUrl: str(env.OS_PROXY_URL),
