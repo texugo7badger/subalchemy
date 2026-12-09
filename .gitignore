@@ -48,3 +48,17 @@ reference-images/
 evidence/
 .engine-forge/
 _acceptance.ts
+out/
+dist-electron/
+dist-electron-tsc/
+.turbo/
+.cache/
+coverage/
+.nyc_output/
+npm-debug.log*
+.olympus-backups/
+.olympus-hop-state.json
+.olympus-hop-telemetry.jsonl
+.olympus-walk.lock
+.olympus-context.json
+.opencode/node_modules/

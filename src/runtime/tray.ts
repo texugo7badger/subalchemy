@@ -11,9 +11,8 @@
  *  - systray2 resolves its helper relative to the process CWD (`./traybin`),
  *    so the directory is entered only for the duration of `ready()` and
  *    restored immediately afterwards.
- *  - The menu is real: open configure, copy the TV manifest address, toggle
- *    autostart, open Status/RAM, quit. Nothing here logs keys or URLs with
- *    credentials; the only URL is the LAN manifest base.
+ *  - The menu is real and English-only: open configure, toggle autostart,
+ *    quit. Nothing here logs keys or URLs with credentials.
  *  - Failure is never fatal. Every early exit returns a TrayHandle whose
  *    `status` carries `{ supported, running, reason }`; the server keeps
  *    serving Stremio/TV while no icon exists. We log exactly one warning.
@@ -48,7 +47,6 @@ import {
   EMBEDDED_TRAY_ICONS,
   type EmbeddedTrayHelper,
 } from '../generated/tray';
-import { resolveLan } from './lan';
 import { openBrowser } from './openBrowser';
 
 /* ------------------------------------------------------------------ state */
@@ -325,27 +323,30 @@ export function detectGnomeReason(
 
 /* ------------------------------------------------------------------- menu */
 
-/** pt-BR label for an autostart refusal reason; the menu must stay readable. */
+/** English label for an autostart refusal reason; the menu must stay readable. */
 export function autostartReasonLabel(reason?: string): string {
   switch (reason) {
     case 'dev-mode':
-      return 'indisponível na versão de desenvolvimento';
+      return 'unavailable in development builds';
     case 'unknown-platform':
-      return 'plataforma não suportada';
+      return 'platform not supported';
     case 'write-failed':
-      return 'falha ao gravar a inicialização';
+      return 'failed to write the autostart entry';
     default:
-      return reason ?? 'indisponível';
+      return reason ?? 'unavailable';
   }
 }
 
+/**
+ * Tray labels are English by design in every locale: the tray is not
+ * localized, and there is deliberately no pt-BR fallback. The TV-address,
+ * update-check and Status/RAM items were removed on request; only these three
+ * actions survive.
+ */
 export const TRAY_MENU = {
-  open: 'Abrir SubAlchemy',
-  copyTv: 'Copiar endereço da TV',
-  checkUpdates: 'Verificar atualizações',
-  autostart: 'Iniciar com o PC',
-  status: 'Status / RAM',
-  quit: 'Sair',
+  open: 'Open SubAlchemy',
+  autostart: 'Start with PC',
+  quit: 'Quit',
 } as const;
 
 export const TRAY_SEPARATOR = '<SEPARATOR>';
@@ -364,13 +365,11 @@ export interface TrayMenuShape {
   items: TrayItemShape[];
 }
 
-/** Title for the update item: plain label or the "available: vX.Y.Z" state. */
-export function trayUpdateTitle(update?: { available?: boolean; latest?: string | null }): string {
-  return update?.available && update.latest ? `Atualização disponível: v${update.latest}` : TRAY_MENU.checkUpdates;
-}
-
 /**
  * Deterministic menu; exported so tests lock titles/order and the check state.
+ *
+ * The separator is a divider, not an option: it carries `enabled: false` and
+ * keeps Quit visually separated from the two actions above it.
  *
  * `platform` is injectable so the icon-only rule is testable off-host. On Linux
  * systray2's `Menu.title` becomes the GNOME AppIndicator label rendered as text
@@ -380,28 +379,20 @@ export function trayUpdateTitle(update?: { available?: boolean; latest?: string 
 export function buildTrayMenu(
   icon: string,
   autostart: { enabled: boolean; supported: boolean; reason?: string },
-  update?: { available: boolean; latest: string | null },
   platform: string = process.platform,
 ): TrayMenuShape {
   const autostartTip = autostart.supported
-    ? 'Ligar/desligar a inicialização junto com o PC'
-    : `Iniciar com o PC: ${autostartReasonLabel(autostart.reason)}`;
+    ? 'Turn autostart with the PC on or off'
+    : `Start with PC: ${autostartReasonLabel(autostart.reason)}`;
   return {
     icon,
     title: platform === 'linux' ? '' : 'SubAlchemy',
     tooltip: 'SubAlchemy — servidor de legendas',
     items: [
-      { title: TRAY_MENU.open, tooltip: 'Abrir a configuração', enabled: true },
-      { title: TRAY_MENU.copyTv, tooltip: 'Copiar o endereço do addon para a TV', enabled: true },
-      {
-        title: trayUpdateTitle(update),
-        tooltip: 'Abrir a página de atualizações e checar agora',
-        enabled: true, // Always live: offline the click still opens /configure#updates.
-      },
+      { title: TRAY_MENU.open, tooltip: 'Open the SubAlchemy configuration', enabled: true },
       { title: TRAY_MENU.autostart, tooltip: autostartTip, enabled: true, checked: autostart.enabled },
-      { title: TRAY_MENU.status, tooltip: 'Status, RAM e diagnóstico', enabled: true },
       { title: TRAY_SEPARATOR, tooltip: '', enabled: false },
-      { title: TRAY_MENU.quit, tooltip: 'Fechar o SubAlchemy', enabled: true },
+      { title: TRAY_MENU.quit, tooltip: 'Quit SubAlchemy', enabled: true },
     ],
   };
 }
@@ -414,44 +405,6 @@ export function localBase(port: number): string {
 
 export function configureUrl(port: number): string {
   return `${localBase(port)}/configure`;
-}
-
-/** Best LAN manifest base for the TV: private-range URL when one exists. */
-export function tvManifestUrl(port: number): string {
-  const best = resolveLan(port).best;
-  return `${best ?? localBase(port)}/manifest.json`;
-}
-
-/* -------------------------------------------------------------- clipboard */
-
-/** Clipboard argv per platform, most-native first. Exported for tests. */
-export function clipboardCommands(platform: string = process.platform): string[][] {
-  if (platform === 'darwin') return [['pbcopy']];
-  if (platform === 'win32') return [['clip']];
-  return [
-    ['wl-copy'],
-    ['xclip', '-selection', 'clipboard'],
-    ['xsel', '--clipboard', '--input'],
-  ];
-}
-
-/** Best-effort copy. False means "no clipboard tool", not an exception. */
-export function copyToClipboard(text: string, platform: string = process.platform): boolean {
-  for (const command of clipboardCommands(platform)) {
-    try {
-      const result = Bun.spawnSync({
-        cmd: command,
-        stdin: new TextEncoder().encode(text),
-        stdout: 'ignore',
-        stderr: 'ignore',
-        timeout: 1_500,
-      });
-      if (result.exitCode === 0) return true;
-    } catch {
-      // Tool absent: try the next one.
-    }
-  }
-  return false;
 }
 
 /* ------------------------------------------------------------------ start */
@@ -490,7 +443,6 @@ export interface TrayOptions {
   icons?: IconMap;
   loader?: () => Promise<unknown>;
   readyTimeoutMs?: number;
-  copyText?: (text: string) => boolean;
 }
 
 export interface TrayHandle {
@@ -575,7 +527,7 @@ export async function startTray(options: TrayOptions): Promise<TrayHandle> {
   }
 
   const autostart = autostartStatus(options.execPath);
-  const menu = buildTrayMenu(icon, autostart, undefined, platform);
+  const menu = buildTrayMenu(icon, autostart, platform);
   let tray: NativeTray;
 
   // systray2 resolves ./traybin relative to CWD; enter DATA_DIR for ready()
@@ -624,8 +576,8 @@ export async function startTray(options: TrayOptions): Promise<TrayHandle> {
       if (item) {
         item.checked = next.enabled;
         item.tooltip = next.supported
-          ? 'Ligar/desligar a inicialização junto com o PC'
-          : `Iniciar com o PC: ${autostartReasonLabel(next.reason)}`;
+          ? 'Turn autostart with the PC on or off'
+          : `Start with PC: ${autostartReasonLabel(next.reason)}`;
         try {
           await tray.sendAction({ type: 'update-item', item });
         } catch {
@@ -639,22 +591,7 @@ export async function startTray(options: TrayOptions): Promise<TrayHandle> {
       void (async () => {
         try {
           if (title === TRAY_MENU.open) openBrowser(configureUrl(options.port));
-          else if (title === TRAY_MENU.copyTv) {
-            const url = tvManifestUrl(options.port);
-            const copied = (options.copyText ?? ((text: string) => copyToClipboard(text, platform)))(url);
-            if (!copied) openBrowser(`${configureUrl(options.port)}#tv`);
-          } else if (title === TRAY_MENU.checkUpdates || title.startsWith('Atualização disponível:')) {
-            // Always open the page (it works offline); then trigger a real
-            // check against ourselves. A failed fetch is fine — the page's
-            // card already explains the failure honestly.
-            openBrowser(`${configureUrl(options.port)}#updates`);
-            try {
-              await fetch(`${localBase(options.port)}/api/system/update/check`, { method: 'POST' });
-            } catch {
-              // Offline: the opened card shows "Não foi possível verificar".
-            }
-          } else if (title === TRAY_MENU.autostart) await toggleAutostart();
-          else if (title === TRAY_MENU.status) openBrowser(`${configureUrl(options.port)}#system`);
+          else if (title === TRAY_MENU.autostart) await toggleAutostart();
           else if (title === TRAY_MENU.quit) await quit();
         } catch (error) {
           note(`tray_click_failed ${title} ${(error as Error).message}`);

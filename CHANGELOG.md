@@ -2,6 +2,31 @@
 
 Datas em formato ISO (AAAA-MM-DD). Estrutura inspirada em Keep a Changelog.
 
+## [0.1.7] - 2026-12-08
+
+### Alterado
+
+- **Menu da bandeja em inglês e enxuto: apenas Abrir / Iniciar com o PC /
+  Sair.** Os rótulos passam a ser `Open SubAlchemy`, `Start with PC` e `Quit`
+  em qualquer locale — sem i18n e sem fallback pt-BR — nesta ordem, com o
+  divisor `<SEPARATOR>` antes de `Quit`. Saíram *Copiar endereço da TV*,
+  *Verificar atualizações* e *Status / RAM*, junto com os handlers de clique
+  correspondentes, o helper `trayUpdateTitle()` e o argumento de update de
+  `buildTrayMenu()` (a chamada em `startTray()` passa a plataforma). O ícone, o
+  `title` do indicator e o `tooltip` não mudaram; o runtime de atualização, os
+  endpoints `/api/system/update*` e o card *Updates* da web continuam iguais.
+
+### Corrigido
+
+- **A busca por título entra como fallback quando o caminho por IMDb vem
+  vazio.** Séries novas muitas vezes não têm linhas ligadas ao IMDb no índice
+  legado; agora o provedor OpenSubtitles consulta
+  `/search/episode-<n>/query-<slug>/season-<s>` (ou `/search/query-<slug>`)
+  quando o caminho `imdbid-` não devolve nada — ou nada no idioma pedido — e
+  mescla os resultados sem duplicar arquivos, recuperando legendas em pt-BR
+  (`pob`) que antes sumiam. Filmes que já funcionavam pelo IMDb continuam no
+  caminho de sempre.
+
 ## [0.1.6] - 2026-12-08
 
 ### Alterado

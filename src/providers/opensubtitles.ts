@@ -100,7 +100,12 @@ export function slugifyTitle(title: string): string {
  * requested variant via the shared language matcher.
  */
 export function mapLegacyLanguage(iso: string | undefined, requested: readonly string[] = []): string {
-  const canonical = normalizeLanguage(iso);
+  // The legacy index reports Brazilian Portuguese as bare `pb` (VLSub code),
+  // which the shared matcher does not alias. Canonicalise it here — provider
+  // local, no change to the matching module — so the row is usable and the
+  // fallback trigger can see that a requested `pob` is already satisfied.
+  const source = typeof iso === 'string' && iso.toLowerCase() === 'pb' ? 'pob' : iso;
+  const canonical = normalizeLanguage(source);
   if (!canonical) return 'eng';
   for (const code of requested) {
     if (isSameLanguage(canonical, code)) return normalizeLanguage(code) ?? code;
@@ -137,6 +142,48 @@ export function buildLegacyPath(query: SearchQuery): string | null {
   }
 
   return null;
+}
+
+/**
+ * Legacy title-search path used as a FALLBACK when the IMDb path finds
+ * nothing usable. Newer series often have no episode-linked IMDb rows in the
+ * legacy index, while the title query returns everything. The season segment
+ * is emitted only when both season and episode are known (that is the shape
+ * the API accepts); otherwise the plain `query-<slug>` path is used. No
+ * `sublanguageid` segment: the fallback wants the full language spread so the
+ * matcher can pick the requested variant. Returns null without a usable title.
+ */
+export function buildLegacyTitlePath(query: SearchQuery): string | null {
+  if (typeof query.title !== 'string') return null;
+  const slug = slugifyTitle(query.title);
+  if (!slug) return null;
+  if (query.season != null && query.episode != null) {
+    return `/search/episode-${query.episode}/query-${slug}/season-${query.season}`;
+  }
+  return `/search/query-${slug}`;
+}
+
+/** Stable merge key: IDSubtitleFile first, then the entry id, then position. */
+function legacyDedupeKey(entry: LegacyEntry, index: number): string {
+  if (!entry || typeof entry !== 'object') return `row:${index}`;
+  const fileId = entry.IDSubtitleFile;
+  if (fileId != null && String(fileId).length > 0) return `file:${fileId}`;
+  const id = entry.IDSubtitle;
+  if (id != null && String(id).length > 0) return `sub:${id}`;
+  return `row:${index}`;
+}
+
+/** Merge IMDb-path rows first, then title-path rows, dropping repeated files. */
+function dedupeLegacyEntries(entries: readonly LegacyEntry[]): LegacyEntry[] {
+  const seen = new Set<string>();
+  const out: LegacyEntry[] = [];
+  entries.forEach((entry, index) => {
+    const key = legacyDedupeKey(entry, index);
+    if (seen.has(key)) return;
+    seen.add(key);
+    out.push(entry);
+  });
+  return out;
 }
 
 /** Official API wants plain ISO 639-1 codes (pt, en) — no region suffixes. */
@@ -361,17 +408,87 @@ export class OpenSubtitlesProvider implements Provider {
   }
 
   /**
-   * Legacy REST fallback. IMDb queries keep the imdbid paths; sources without
-   * an IMDb id use `query-<slug>` title search instead. The
-   * `/sublanguageid-<canonical>` segment appears only for a single requested
-   * language. Slugs use hyphens — `%20` 302-redirects and returns nothing.
+   * Legacy REST fallback. The IMDb path (`buildLegacyPath`) is tried first and
+   * stays exactly as before — it is correct for movies. When it yields no
+   * usable candidates, or none in a requested language, a title-scoped query
+   * (`buildLegacyTitlePath`) runs second and the two sets are merged. This is
+   * what recovers newer series (and pt-BR rows) that the IMDb index misses.
+   * The second request spends only the caller's remaining budget and honours
+   * the caller signal; a failed fallback never discards IMDb results.
    * Never proxied — regional blocking is accepted as-is.
    */
   private async searchLegacy(query: SearchQuery, opts: SearchOptions): Promise<SubtitleCandidate[]> {
-    const path = buildLegacyPath(query);
-    if (!path) return [];
+    const primaryPath = buildLegacyPath(query);
+    if (!primaryPath) return [];
 
+    const timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    const deadline = Date.now() + timeoutMs;
+
+    const primaryEntries = await this.fetchLegacy(primaryPath, opts);
+    if (primaryEntries === null) return [];
+    const primaryCandidates = this.toLegacyCandidates(primaryEntries, query.languages);
+
+    const titlePath = buildLegacyTitlePath(query);
+    const needsFallback =
+      primaryCandidates.length === 0 ||
+      !primaryCandidates.some((candidate) =>
+        query.languages.some((language) => isSameLanguage(candidate.language, language)),
+      );
+    const canFallback =
+      needsFallback &&
+      titlePath !== null &&
+      titlePath !== primaryPath &&
+      opts.signal?.aborted !== true;
+
+    let entries: LegacyEntry[] = primaryEntries;
+    let queryCount = 0;
+    let fallbackRan = false;
+
+    if (canFallback && titlePath !== null) {
+      try {
+        const fallbackEntries = await this.fetchLegacy(titlePath, opts, deadline);
+        if (fallbackEntries !== null) {
+          fallbackRan = true;
+          queryCount = this.toLegacyCandidates(fallbackEntries, query.languages).length;
+          entries = dedupeLegacyEntries([...primaryEntries, ...fallbackEntries]);
+        } else {
+          log.warn('legacy title fallback skipped', { reason: 'budget' });
+        }
+      } catch (err) {
+        // A broken fallback must never turn useful IMDb rows into an empty list.
+        log.warn('legacy title fallback failed', { error: sanitizeError(err) });
+      }
+    }
+
+    const out = this.toLegacyCandidates(entries, query.languages);
+    const path = fallbackRan && query.imdbId ? 'imdb+query' : query.imdbId ? 'imdb' : 'query';
+    log.info('legacy search complete', {
+      path,
+      primaryCount: primaryCandidates.length,
+      queryCount,
+      count: out.length,
+    });
+    return out;
+  }
+
+  /**
+   * One legacy GET. Returns null on transport failure, non-2xx or a non-array
+   * body so the caller can distinguish "nothing there" from "did not run".
+   * When `deadline` is set (fallback call) the request gets only the remaining
+   * budget, never a fresh full timeout.
+   */
+  private async fetchLegacy(
+    path: string,
+    opts: SearchOptions,
+    deadline?: number,
+  ): Promise<LegacyEntry[] | null> {
     await this.throttle();
+    let timeoutMs = opts.timeoutMs ?? DEFAULT_TIMEOUT_MS;
+    if (deadline != null) {
+      const remaining = deadline - Date.now();
+      if (remaining <= 0) return null;
+      timeoutMs = remaining;
+    }
     const res = await request(
       `${LEGACY_BASE}${path}`,
       {
@@ -380,17 +497,24 @@ export class OpenSubtitlesProvider implements Provider {
           Accept: 'application/json',
         },
       },
-      { signal: opts.signal, timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS },
+      { signal: opts.signal, timeoutMs },
     );
     if (!res.ok) {
-      log.warn('legacy API request failed', { status: res.status });
-      return [];
+      log.warn('legacy API request failed', { status: res.status, path });
+      return null;
     }
     const body: unknown = await res.json();
-    if (!Array.isArray(body)) return [];
+    if (!Array.isArray(body)) return null;
+    return body as LegacyEntry[];
+  }
 
+  /** Map legacy rows onto the exact candidate shape the scorer consumes. */
+  private toLegacyCandidates(
+    entries: readonly LegacyEntry[],
+    languages: readonly string[],
+  ): SubtitleCandidate[] {
     const out: SubtitleCandidate[] = [];
-    for (const entry of body as LegacyEntry[]) {
+    for (const entry of entries) {
       if (!entry || typeof entry !== 'object') continue;
       const fileId = entry.IDSubtitleFile;
       // Reference uses `||`: an empty SubDownloadLink still hits the fallback.
@@ -402,13 +526,12 @@ export class OpenSubtitlesProvider implements Provider {
         provider: this.name,
         id: `os-${entry.IDSubtitle ?? fileId ?? 'unknown'}`,
         url,
-        language: mapLegacyLanguage(entry.ISO639, query.languages),
+        language: mapLegacyLanguage(entry.ISO639, languages),
         fileName: entry.SubFileName,
         format: legacyFormat(entry.SubFormat),
         release: entry.MovieReleaseName,
       });
     }
-    log.info('legacy search complete', { count: out.length });
     return out;
   }
 

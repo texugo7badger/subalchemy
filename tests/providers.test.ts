@@ -14,7 +14,7 @@ import { AnimeToshoProvider } from '../src/providers/animetosho';
 import type { Provider, ProviderSearchOptions, ProviderSearchResult } from '../src/providers/base';
 import { createProviderManager } from '../src/providers/index';
 import { ProviderManager, dedupe } from '../src/providers/manager';
-import { OpenSubtitlesProvider } from '../src/providers/opensubtitles';
+import { OpenSubtitlesProvider, buildLegacyTitlePath, mapLegacyLanguage } from '../src/providers/opensubtitles';
 import { SubDlProvider } from '../src/providers/subdl';
 import { SubSourceProvider } from '../src/providers/subsource';
 import { WyzieProvider } from '../src/providers/wyzie';
@@ -175,6 +175,147 @@ describe('opensubtitles', () => {
     const provider = new OpenSubtitlesProvider({ apiKey: 'bad', allowLegacy: false, throttleMs: 0 });
     const { subtitles } = await provider.search(query());
     expect(subtitles).toEqual([]);
+  });
+});
+
+describe('opensubtitles legacy title fallback', () => {
+  const titleQuery = (partial: Partial<SearchQuery> = {}): SearchQuery =>
+    query({
+      imdbId: 'tt41153966',
+      title: 'The Vermilion Mask',
+      season: 1,
+      episode: 3,
+      languages: ['pob'],
+      ...partial,
+    });
+
+  test('buildLegacyTitlePath shapes for series, seasonless, movie, empty title', () => {
+    expect(buildLegacyTitlePath(titleQuery())).toBe(
+      '/search/episode-3/query-the-vermilion-mask/season-1',
+    );
+    expect(buildLegacyTitlePath(titleQuery({ season: undefined }))).toBe(
+      '/search/query-the-vermilion-mask',
+    );
+    expect(
+      buildLegacyTitlePath(titleQuery({ type: 'movie', season: undefined, episode: undefined })),
+    ).toBe('/search/query-the-vermilion-mask');
+    expect(buildLegacyTitlePath(titleQuery({ title: '   ' }))).toBeNull();
+    expect(buildLegacyTitlePath(titleQuery({ title: undefined }))).toBeNull();
+  });
+
+  test('legacy pb maps to the requested pob variant', () => {
+    expect(mapLegacyLanguage('pb', ['pob'])).toBe('pob');
+    expect(mapLegacyLanguage('pb', ['eng'])).toBe('pob'); // still Brazilian
+    expect(mapLegacyLanguage('pt', ['pob'])).toBe('pob'); // generic is Brazil-friendly
+  });
+
+  test('falls back to the title path when the IMDb path returns zero rows', async () => {
+    const hits: string[] = [];
+    mock((url) => {
+      hits.push(url);
+      if (url.includes('imdbid-')) return json([]);
+      expect(url).toContain('/search/episode-3/query-the-vermilion-mask/season-1');
+      return json([{
+        IDSubtitle: '1', IDSubtitleFile: '9001', ISO639: 'pob',
+        SubDownloadLink: 'https://dl/9001', SubFileName: 'vermilion.s01e03.srt',
+        SubFormat: 'srt', MovieReleaseName: 'The.Vermilion.Mask.S01E03',
+      }]);
+    });
+
+    const provider = new OpenSubtitlesProvider({ allowLegacy: true, throttleMs: 0 });
+    const { subtitles } = await provider.search(titleQuery());
+    expect(hits).toHaveLength(2);
+    expect(hits[1]).toContain('query-the-vermilion-mask');
+    expect(subtitles).toHaveLength(1);
+    expect((subtitles[0] as SubtitleCandidate).language).toBe('pob');
+  });
+
+  test('does not fall back for a movie whose IMDb path already returned rows', async () => {
+    const hits: string[] = [];
+    mock((url) => {
+      hits.push(url);
+      return json([{
+        IDSubtitle: '2', IDSubtitleFile: '7002', ISO639: 'pob',
+        SubDownloadLink: 'https://dl/7002', SubFormat: 'srt',
+      }]);
+    });
+
+    const provider = new OpenSubtitlesProvider({ allowLegacy: true, throttleMs: 0 });
+    const { subtitles } = await provider.search(
+      query({
+        type: 'movie', imdbId: 'tt0816692', title: 'Interstellar',
+        season: undefined, episode: undefined, languages: ['pob'],
+      }),
+    );
+    expect(hits).toHaveLength(1);
+    expect(hits[0]).toContain('imdbid-0816692');
+    expect(subtitles).toHaveLength(1);
+  });
+
+  test('falls back when IMDb rows exist but none match a requested language', async () => {
+    const hits: string[] = [];
+    mock((url) => {
+      hits.push(url);
+      if (url.includes('imdbid-')) {
+        return json([{
+          IDSubtitle: '3', IDSubtitleFile: '7003', ISO639: 'eng',
+          SubDownloadLink: 'https://dl/7003', SubFormat: 'srt',
+        }]);
+      }
+      return json([{
+        IDSubtitle: '4', IDSubtitleFile: '7004', ISO639: 'pob',
+        SubDownloadLink: 'https://dl/7004', SubFormat: 'srt',
+      }]);
+    });
+
+    const provider = new OpenSubtitlesProvider({ allowLegacy: true, throttleMs: 0 });
+    const { subtitles } = await provider.search(titleQuery());
+    expect(hits).toHaveLength(2);
+    expect(subtitles).toHaveLength(2);
+    expect(subtitles.map((s) => (s as SubtitleCandidate).language).sort()).toEqual(['eng', 'pob']);
+  });
+
+  test('dedupes by IDSubtitleFile when both paths return the same file', async () => {
+    const shared = {
+      IDSubtitle: '55', IDSubtitleFile: '8123', ISO639: 'ptg',
+      SubDownloadLink: 'https://dl/8123', SubFileName: 'same.srt',
+      SubFormat: 'srt', MovieReleaseName: 'Same.Release',
+    };
+    mock((url) => {
+      if (url.includes('imdbid-')) return json([shared]);
+      return json([
+        shared,
+        { IDSubtitle: '56', IDSubtitleFile: '8124', ISO639: 'pob', SubDownloadLink: 'https://dl/8124', SubFormat: 'srt' },
+      ]);
+    });
+
+    const provider = new OpenSubtitlesProvider({ allowLegacy: true, throttleMs: 0 });
+    const { subtitles } = await provider.search(titleQuery());
+    expect(subtitles).toHaveLength(2);
+    expect(subtitles.filter((s) => (s as SubtitleCandidate).id === 'os-55')).toHaveLength(1);
+  });
+
+  test('merged fallback candidate keeps every field the scorer reads', async () => {
+    mock((url) => {
+      if (url.includes('imdbid-')) return json([]);
+      return json([{
+        IDSubtitle: '42', IDSubtitleFile: '5544', ISO639: 'por',
+        SubDownloadLink: '', SubFileName: 'vermilion.s01e03.1080p.srt',
+        SubFormat: 'srt', MovieReleaseName: 'The.Vermilion.Mask.S01E03.1080p',
+      }]);
+    });
+
+    const provider = new OpenSubtitlesProvider({ allowLegacy: true, throttleMs: 0 });
+    const { subtitles } = await provider.search(titleQuery({ languages: ['pob'] }));
+    expect(subtitles).toHaveLength(1);
+    const sub = subtitles[0] as SubtitleCandidate;
+    expect(sub.provider).toBe('opensubtitles');
+    expect(sub.id).toBe('os-42');
+    expect(sub.language).toBe('pob'); // generic `por` canonicalised to requested pob
+    expect(sub.url).toBe('https://dl.opensubtitles.org/en/download/file/5544'); // DL fallback by id
+    expect(sub.fileName).toBe('vermilion.s01e03.1080p.srt');
+    expect(sub.format).toBe('srt');
+    expect(sub.release).toBe('The.Vermilion.Mask.S01E03.1080p');
   });
 });
 

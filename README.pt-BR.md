@@ -194,6 +194,16 @@ Formato append-only: cada rodada acrescenta linhas abaixo; nada acima é reescri
 - **Fronteira:** nada de menu, ordem, `checked` do autostart ou handlers foi tocado. O `git diff` do hop é limitado a `src/runtime/tray.ts` e `tests/tray.test.ts`, o que também serve de prova de que não houve regressão colateral.
 - **Limite honesto:** uma sessão unattended não vê pixels. A evidência é o campo `title` vazio e a matriz de testes, não uma captura de tela — a confirmação visual fica com o usuário.
 
+**Rodada 5 — 2026-12-09 (legenda não chegava porque a rota por IMDb vinha vazia)**
+
+- **A nomenclatura já estava certa; o problema era o caminho de busca.** O log da instância 0.1.6 registrou `legacy search complete count:0` para `tt41153966:1:3` e o addon devolveu `{"subtitles":[]}`. Sem linha, o Stremio não tem o que oferecer — em nenhum dispositivo.
+- **Prova direta na API da OpenSubtitles** (The Vermilion Mask, 2026, 12 episódios): `/search/episode-3/imdbid-41153966/season-1` → **0 linhas**; `/search/imdbid-41153966` → 28 linhas, só `zht`/`chi`/`eng`; `/search/episode-3/query-the-vermilion-mask/season-1` → **75 linhas, com 10 `pob` e 4 `por`**; `/search/query-the-vermilion-mask/sublanguageid-pob` → 100 linhas em pt-BR.
+- **Causa:** séries novas frequentemente não têm vínculo episódio↔IMDb no acervo legado, então o caminho por IMDb volta vazio enquanto o caminho por título acha tudo. O provider não tinha fallback por título.
+- **Correção:** `buildLegacyTitlePath()` + fallback disparado quando o caminho IMDb devolve zero candidatos **ou** nenhum candidato no idioma pedido; merge com dedupe por `IDSubtitleFile`, respeitando o orçamento restante do sinal. O caminho IMDb fica intacto (é correto para filmes) e nada é fabricado.
+- **Contraprova obrigatória:** Aoashi S02E10 devolve 6 linhas nos dois caminhos e **nenhum pt-BR** — não existe legenda em português ali. O fix recupera o que existe; não inventa o que não existe.
+- **Risco declarado:** busca por título pode trazer release errado. A mitigação já existe no scorer (rejeição dura de episódio errado e razão de duração), e ela não foi tocada.
+- **Menu da bandeja:** em inglês por padrão, só `Open SubAlchemy` / `Start with PC` / `Quit`. As opções de endereço da TV, verificação de atualizações e status/RAM saíram — o QR e o cartão de Updates continuam no `/configure`.
+
 ## Critérios de aceite
 
 1. `bun install && bun run typecheck && bun test` verdes.

@@ -1,3 +1,42 @@
+# PUBLISHED — SubAlchemy v0.1.7: ❌ HELD, NOT PUBLISHED
+
+**Status: ⛔ NOT PUBLISHED** · hop `release-0.1.7` · 2026-12-09
+
+v0.1.7 was **stopped at the step-1 gate**. The verification evidence
+`evidence/verify-subtitles-end-to-end.json` carries **verdict `FAIL`**: for the
+critical id `tt41153966:1:3`, `GET /subtitles/series/tt41153966%3A1%3A3.json`
+returns **zero rows** under the literal `POST /api/install-url
+{"languages":["pob"]}` config (keyless `mode=server` resolves
+`allowLegacy=false` → 0 providers), and with legacy alive it returns **one row
+whose `lang` is `eng`, never `pob`** — 14 pob candidates exist at the provider
+but 30 of 32 attempted rows are rejected by the scorer. The headline claim
+(*legendas que sumiam agora aparecem, inclusive em pt-BR*) is therefore **not
+demonstrably true at the route level**, and no release ships on a red gate.
+
+**The two fixes are real but unshipped** — code sits uncommitted in the working
+tree (`src/providers/opensubtitles.ts` title-path fallback; `src/runtime/tray.ts`
+3-item English tray: *Open SubAlchemy / Start with PC / Quit*):
+
+1. **Subtitle recovery (held):** the OpenSubtitles title-path fallback works at
+   the provider layer (IMDb 0 rows → 75 merged rows, `pb`→`pob`, movie IMDb path
+   unregressed) but no `pob` row survives the scorer to Stremio for the proof id.
+2. **English tray (held):** exactly three items plus separator, English,
+   autostart `checked` wired — proven at `buildTrayMenu()` level and in the
+   bundle; the removed word `Sair` still exists in one source comment (minor).
+
+**What was NOT done:** no version bump (everything stays `0.1.6`), no gate run
+this hop, no rebuild, no commit, no `v0.1.7` tag, no `gh release create`, no
+reinstall. Installed instance untouched: **v0.1.6, pid 5151, port 7777,
+`tray:true`**. `release/update-manifest.json` intentionally remains `0.1.6` —
+it must describe what users can actually download. Full record:
+`evidence/release-0.1.7.json`, `release/verification.json` (status `blocked`).
+
+**Path to green:** fix the `pob` route assertion (scorer survival or the
+keyless `allowLegacy` default), re-verify to `PASS`, then re-dispatch this
+release from step 2.
+
+---
+
 # PUBLISHED — SubAlchemy v0.1.6
 
 **Status: ✅ PUBLISHED** · hop `tray-icon-only-ship` · 2026-12-08

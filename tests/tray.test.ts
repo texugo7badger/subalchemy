@@ -20,7 +20,6 @@ import {
 } from '../src/generated/tray';
 import {
   buildTrayMenu,
-  clipboardCommands,
   ensureTrayHelper,
   getTrayStatus,
   gnomeAppindicatorReason,
@@ -28,7 +27,6 @@ import {
   resetTrayStatus,
   startTray,
   trayHelperFile,
-  tvManifestUrl,
   TRAY_MENU,
   TRAY_SEPARATOR,
   TrayUnavailable,
@@ -153,58 +151,67 @@ describe('GNOME appindicator detection (pure)', () => {
     expect(gnomeAppindicatorReason(undefined, [])).toBeNull();
   });
 
-  test('display and clipboard probe tables are platform-shaped', () => {
+  test('display probe table is platform-shaped', () => {
     expect(hasDisplay('linux', {})).toBe(false);
     expect(hasDisplay('linux', { WAYLAND_DISPLAY: 'wayland-0' })).toBe(true);
     expect(hasDisplay('win32', {})).toBe(true);
-    expect(clipboardCommands('darwin')[0]).toEqual(['pbcopy']);
-    expect(clipboardCommands('linux').map((cmd) => cmd[0])).toContain('wl-copy');
   });
 });
 
-describe('menu and TV address', () => {
-  test('menu order, titles and autostart check state are stable', () => {
-    const menu = buildTrayMenu('/tmp/icon.png', { enabled: true, supported: true }, undefined, 'linux');
+describe('English tray menu (three actions + divider)', () => {
+  test('exactly three actions plus one separator, in order', () => {
+    const menu = buildTrayMenu('/tmp/icon.png', { enabled: true, supported: true }, 'linux');
     expect(menu.items.map((item) => item.title)).toEqual([
       TRAY_MENU.open,
-      TRAY_MENU.copyTv,
-      'Verificar atualizações',
       TRAY_MENU.autostart,
-      TRAY_MENU.status,
       TRAY_SEPARATOR,
       TRAY_MENU.quit,
     ]);
-    expect(menu.items[3]?.checked).toBe(true);
+    expect(menu.items).toHaveLength(4);
+    expect(menu.items.filter((item) => item.title === TRAY_SEPARATOR)).toHaveLength(1);
+    expect(menu.items.filter((item) => item.enabled !== false && item.title !== TRAY_SEPARATOR)).toHaveLength(3);
     // Updated for icon-only Linux: the label moved out of `title`.
     expect(menu.title).toBe('');
   });
 
-  test('menu title is icon-only on Linux and native on Windows/macOS', () => {
-    const icon = '/tmp/icon.png';
-    const autostart = { enabled: true, supported: true };
-    const linux = buildTrayMenu(icon, autostart, undefined, 'linux');
-    expect(linux.title).toBe('');
-    expect(linux.tooltip).toBe('SubAlchemy — servidor de legendas');
+  test('Start with PC reflects the real autostart state', () => {
+    const on = buildTrayMenu('/tmp/icon.png', { enabled: true, supported: true }, 'linux');
+    const off = buildTrayMenu('/tmp/icon.png', { enabled: false, supported: true }, 'linux');
+    expect(on.items[1]?.title).toBe(TRAY_MENU.autostart);
+    expect(on.items[1]?.checked).toBe(true);
+    expect(off.items[1]?.checked).toBe(false);
+  });
 
+  test('no Portuguese label and no removed option survives in any title', () => {
+    for (const platform of ['linux', 'win32', 'darwin'] as const) {
+      const menu = buildTrayMenu('/tmp/icon.png', { enabled: true, supported: true }, platform);
+      for (const item of menu.items) {
+        for (const banned of ['TV', 'RAM', 'Status', 'Atualiza', 'Copiar', 'Abrir', 'Sair']) {
+          expect(item.title.includes(banned)).toBe(false);
+        }
+      }
+    }
+  });
+
+  test('autostart tooltip is produced for supported and unsupported states', () => {
+    const supported = buildTrayMenu('/tmp/icon.png', { enabled: true, supported: true }, 'linux');
+    expect(supported.items[1]?.tooltip).toBe('Turn autostart with the PC on or off');
+    const refused = buildTrayMenu(
+      '/tmp/icon.png',
+      { enabled: false, supported: false, reason: 'dev-mode' },
+      'linux',
+    );
+    expect(refused.items[1]?.tooltip).toBe('Start with PC: unavailable in development builds');
+  });
+
+  test('menu title is icon-only on Linux and native on Windows/macOS', () => {
+    const autostart = { enabled: true, supported: true };
+    expect(buildTrayMenu('/tmp/icon.png', autostart, 'linux').title).toBe('');
     for (const platform of ['win32', 'darwin'] as const) {
-      const menu = buildTrayMenu(icon, autostart, undefined, platform);
+      const menu = buildTrayMenu('/tmp/icon.png', autostart, platform);
       expect(menu.title).toBe('SubAlchemy');
       expect(menu.tooltip).toBe('SubAlchemy — servidor de legendas');
     }
-  });
-
-  test('update item title still reflects availability per platform', () => {
-    for (const platform of ['linux', 'win32'] as const) {
-      const menu = buildTrayMenu('/tmp/icon.png', { enabled: false, supported: true }, { available: true, latest: '9.9.9' }, platform);
-      expect(menu.items[2]?.title).toBe('Atualização disponível: v9.9.9');
-      expect(menu.items[3]?.checked).toBe(false);
-    }
-  });
-
-  test('TV address is a manifest URL', () => {
-    const url = tvManifestUrl(7777);
-    expect(url.startsWith('http://')).toBe(true);
-    expect(url.endsWith('/manifest.json')).toBe(true);
   });
 });
 
