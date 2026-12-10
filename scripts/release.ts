@@ -175,10 +175,9 @@ function collectArtifacts(): { artifacts: Artifact[]; missing: string[] } {
 
 function writeUpdateManifest(version: string, artifacts: Artifact[], missing: string[]): string {
   const notes =
-    `v${version}: subtitle title-path recovery — when the IMDb path returns ` +
-    'nothing, OpenSubtitles now queries by title/episode and merges results ' +
-    'without duplicates (measured 0 -> 75 candidates) — and the tray menu is ' +
-    'English with three items (Open SubAlchemy / Start with PC / Quit). ' +
+    `v${version}: the tray follows the UI language (pt-BR labels when the ` +
+    'interface is pt-BR), the language switcher no longer loops, and ' +
+    'AnimeTosho .net serves anime subtitles (ASS/XZ converted to clean SRT) ' +
     (missing.length > 0 ? `Pending binaries: ${missing.join(', ')}. ` : '') +
     'Bilingual notes: release/RELEASE_NOTES.md';
 

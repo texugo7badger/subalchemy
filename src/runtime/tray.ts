@@ -11,8 +11,10 @@
  *  - systray2 resolves its helper relative to the process CWD (`./traybin`),
  *    so the directory is entered only for the duration of `ready()` and
  *    restored immediately afterwards.
- *  - The menu is real and English-only: open configure, toggle autostart,
- *    quit. Nothing here logs keys or URLs with credentials.
+ *  - The menu is real and localized from the persisted UI choice
+ *    (runtime/uiLang.ts, pt-BR default): open configure, toggle autostart,
+ *    quit. Routing is by menu slot, so a language change cannot break clicks.
+ *    Nothing here logs keys or URLs with credentials.
  *  - Failure is never fatal. Every early exit returns a TrayHandle whose
  *    `status` carries `{ supported, running, reason }`; the server keeps
  *    serving Stremio/TV while no icon exists. We log exactly one warning.
@@ -48,6 +50,7 @@ import {
   type EmbeddedTrayHelper,
 } from '../generated/tray';
 import { openBrowser } from './openBrowser';
+import { onUiLocaleChange, readUiLocale, type UiLocale } from './uiLang';
 
 /* ------------------------------------------------------------------ state */
 
@@ -323,26 +326,67 @@ export function detectGnomeReason(
 
 /* ------------------------------------------------------------------- menu */
 
-/** English label for an autostart refusal reason; the menu must stay readable. */
-export function autostartReasonLabel(reason?: string): string {
-  switch (reason) {
-    case 'dev-mode':
-      return 'unavailable in development builds';
-    case 'unknown-platform':
-      return 'platform not supported';
-    case 'write-failed':
-      return 'failed to write the autostart entry';
-    default:
-      return reason ?? 'unavailable';
-  }
+const AUTOSTART_REASONS: Record<UiLocale, Record<string, string>> = {
+  'pt-BR': {
+    'dev-mode': 'indisponível em builds de desenvolvimento',
+    'unknown-platform': 'plataforma não suportada',
+    'write-failed': 'falha ao gravar a entrada de início automático',
+  },
+  en: {
+    'dev-mode': 'unavailable in development builds',
+    'unknown-platform': 'platform not supported',
+    'write-failed': 'failed to write the autostart entry',
+  },
+};
+
+/**
+ * Readable label for an autostart refusal reason, in the given locale.
+ * Defaults to English for callers that predate the localization hop.
+ */
+export function autostartReasonLabel(reason?: string, locale: UiLocale = 'en'): string {
+  if (!reason) return locale === 'pt-BR' ? 'indisponível' : 'unavailable';
+  return AUTOSTART_REASONS[locale][reason] ?? reason;
 }
 
 /**
- * Tray labels are English by design in every locale: the tray is not
- * localized, and there is deliberately no pt-BR fallback. The TV-address,
- * update-check and Status/RAM items were removed on request; only these three
- * actions survive.
+ * Localized tray copy. The tray follows the UI choice persisted in
+ * `ui-lang.json` (pt-BR default); English remains the full second language.
+ * Only three actions survive: open configure, toggle autostart, quit.
  */
+export interface TrayLabels {
+  open: string;
+  autostart: string;
+  quit: string;
+  openTip: string;
+  autostartTip: string;
+  autostartRefusedTip: (reason: string) => string;
+  quitTip: string;
+}
+
+export function trayLabels(locale: UiLocale): TrayLabels {
+  if (locale === 'en') {
+    return {
+      open: 'Open SubAlchemy',
+      autostart: 'Start with PC',
+      quit: 'Quit',
+      openTip: 'Open the SubAlchemy configuration',
+      autostartTip: 'Turn autostart with the PC on or off',
+      autostartRefusedTip: (reason) => `Start with PC: ${reason}`,
+      quitTip: 'Quit SubAlchemy',
+    };
+  }
+  return {
+    open: 'Abrir SubAlchemy',
+    autostart: 'Iniciar com o PC',
+    quit: 'Sair',
+    openTip: 'Abrir a configuração do SubAlchemy',
+    autostartTip: 'Ligar ou desligar o início com o PC',
+    autostartRefusedTip: (reason) => `Iniciar com o PC: ${reason}`,
+    quitTip: 'Sair do SubAlchemy',
+  };
+}
+
+/** English constants kept for compatibility; localized copy comes from trayLabels(). */
 export const TRAY_MENU = {
   open: 'Open SubAlchemy',
   autostart: 'Start with PC',
@@ -351,11 +395,69 @@ export const TRAY_MENU = {
 
 export const TRAY_SEPARATOR = '<SEPARATOR>';
 
+/** Fixed menu slots: a language change can never reorder or alias them. */
+export const TRAY_SLOTS = { open: 0, autostart: 1, separator: 2, quit: 3 } as const;
+
+export type TraySlot = 'open' | 'autostart' | 'quit';
+
+/**
+ * Click routing by menu slot, never by a specific literal. systray2 reports
+ * `action.item.title`; after a locale change the title is the translated one,
+ * so the current menu is the source of truth for title -> action.
+ */
+export function traySlotForTitle(items: readonly TrayItemShape[], title: string): TraySlot | null {
+  const index = items.findIndex((item) => item.title === title);
+  if (index === TRAY_SLOTS.open) return 'open';
+  if (index === TRAY_SLOTS.autostart) return 'autostart';
+  if (index === TRAY_SLOTS.quit) return 'quit';
+  return null;
+}
+
 export interface TrayItemShape {
   title: string;
   tooltip: string;
   enabled?: boolean;
   checked?: boolean;
+  /** Set by systray2 at construction; preserved on update-item actions. */
+  __id?: number;
+}
+
+export function trayAutostartTooltip(
+  locale: UiLocale,
+  autostart: { supported: boolean; reason?: string },
+): string {
+  const labels = trayLabels(locale);
+  return autostart.supported
+    ? labels.autostartTip
+    : labels.autostartRefusedTip(autostartReasonLabel(autostart.reason, locale));
+}
+
+/**
+ * Re-label an existing menu in place (used at build time and on a live locale
+ * change). Order, separator, enabled flags and `checked` are preserved.
+ */
+export function localizeTrayMenu(
+  menu: TrayMenuShape,
+  locale: UiLocale,
+  autostart: { enabled: boolean; supported: boolean; reason?: string },
+): void {
+  const labels = trayLabels(locale);
+  const open = menu.items[TRAY_SLOTS.open];
+  if (open) {
+    open.title = labels.open;
+    open.tooltip = labels.openTip;
+  }
+  const autostartItem = menu.items[TRAY_SLOTS.autostart];
+  if (autostartItem) {
+    autostartItem.title = labels.autostart;
+    autostartItem.tooltip = trayAutostartTooltip(locale, autostart);
+    autostartItem.checked = autostart.enabled;
+  }
+  const quit = menu.items[TRAY_SLOTS.quit];
+  if (quit) {
+    quit.title = labels.quit;
+    quit.tooltip = labels.quitTip;
+  }
 }
 
 export interface TrayMenuShape {
@@ -380,19 +482,24 @@ export function buildTrayMenu(
   icon: string,
   autostart: { enabled: boolean; supported: boolean; reason?: string },
   platform: string = process.platform,
+  locale: UiLocale = 'en',
 ): TrayMenuShape {
-  const autostartTip = autostart.supported
-    ? 'Turn autostart with the PC on or off'
-    : `Start with PC: ${autostartReasonLabel(autostart.reason)}`;
+  const labels = trayLabels(locale);
   return {
     icon,
     title: platform === 'linux' ? '' : 'SubAlchemy',
+    // The product tagline is already pt-BR in every locale by design.
     tooltip: 'SubAlchemy — servidor de legendas',
     items: [
-      { title: TRAY_MENU.open, tooltip: 'Open the SubAlchemy configuration', enabled: true },
-      { title: TRAY_MENU.autostart, tooltip: autostartTip, enabled: true, checked: autostart.enabled },
+      { title: labels.open, tooltip: labels.openTip, enabled: true },
+      {
+        title: labels.autostart,
+        tooltip: trayAutostartTooltip(locale, autostart),
+        enabled: true,
+        checked: autostart.enabled,
+      },
       { title: TRAY_SEPARATOR, tooltip: '', enabled: false },
-      { title: TRAY_MENU.quit, tooltip: 'Quit SubAlchemy', enabled: true },
+      { title: labels.quit, tooltip: labels.quitTip, enabled: true },
     ],
   };
 }
@@ -527,8 +634,11 @@ export async function startTray(options: TrayOptions): Promise<TrayHandle> {
   }
 
   const autostart = autostartStatus(options.execPath);
-  const menu = buildTrayMenu(icon, autostart, platform);
+  // Persisted UI choice (pt-BR default); the tray must speak the app's language.
+  let locale: UiLocale = readUiLocale(options.dataDir);
+  const menu = buildTrayMenu(icon, autostart, platform, locale);
   let tray: NativeTray;
+  let unsubscribeLocale: (() => void) | null = null;
 
   // systray2 resolves ./traybin relative to CWD; enter DATA_DIR for ready()
   // only, then restore. A failure to chdir simply surfaces as missing-helper.
@@ -554,6 +664,8 @@ export async function startTray(options: TrayOptions): Promise<TrayHandle> {
     const quit = async (): Promise<void> => {
       if (quitting) return;
       quitting = true;
+      unsubscribeLocale?.();
+      unsubscribeLocale = null;
       try {
         await tray.kill(false);
       } catch {
@@ -572,12 +684,11 @@ export async function startTray(options: TrayOptions): Promise<TrayHandle> {
     const toggleAutostart = async (): Promise<void> => {
       const current = autostartStatus(options.execPath);
       const next = current.enabled ? disableAutostart(options.execPath) : enableAutostart(options.execPath);
-      const item = menu.items.find((entry) => entry.title === TRAY_MENU.autostart);
+      // Slot lookup, not a title literal: a locale change cannot break this.
+      const item = menu.items[TRAY_SLOTS.autostart];
       if (item) {
         item.checked = next.enabled;
-        item.tooltip = next.supported
-          ? 'Turn autostart with the PC on or off'
-          : `Start with PC: ${autostartReasonLabel(next.reason)}`;
+        item.tooltip = trayAutostartTooltip(locale, next);
         try {
           await tray.sendAction({ type: 'update-item', item });
         } catch {
@@ -588,11 +699,12 @@ export async function startTray(options: TrayOptions): Promise<TrayHandle> {
 
     tray.onClick((action) => {
       const title = action?.item?.title ?? '';
+      const slot = traySlotForTitle(menu.items, title);
       void (async () => {
         try {
-          if (title === TRAY_MENU.open) openBrowser(configureUrl(options.port));
-          else if (title === TRAY_MENU.autostart) await toggleAutostart();
-          else if (title === TRAY_MENU.quit) await quit();
+          if (slot === 'open') openBrowser(configureUrl(options.port));
+          else if (slot === 'autostart') await toggleAutostart();
+          else if (slot === 'quit') await quit();
         } catch (error) {
           note(`tray_click_failed ${title} ${(error as Error).message}`);
         }
@@ -611,9 +723,30 @@ export async function startTray(options: TrayOptions): Promise<TrayHandle> {
     setTrayStatus({ supported: true, running: true, reason: null, platform, helper: resolution.path, source: resolution.source });
     note(`tray_ready ${resolution.source} ${resolution.size}B`);
 
+    // Live locale changes re-label the three items in place. Best effort: a
+    // failed refresh is cosmetic and must never crash or exit the process.
+    unsubscribeLocale = onUiLocaleChange((next, dir) => {
+      if (dir !== options.dataDir || next === locale) return;
+      locale = next;
+      localizeTrayMenu(menu, locale, autostartStatus(options.execPath));
+      void (async () => {
+        for (const slot of ['open', 'autostart', 'quit'] as const) {
+          const item = menu.items[TRAY_SLOTS[slot]];
+          if (!item) continue;
+          try {
+            await tray.sendAction({ type: 'update-item', item });
+          } catch {
+            // Cosmetic refresh failed; the menu keeps its previous labels.
+          }
+        }
+      })();
+    });
+
     return {
       status: getTrayStatus(),
       stop: () => {
+        unsubscribeLocale?.();
+        unsubscribeLocale = null;
         setTrayStatus({ running: false, reason: 'stopped' });
         try {
           const pending = tray.kill(false);
@@ -626,6 +759,8 @@ export async function startTray(options: TrayOptions): Promise<TrayHandle> {
       },
     };
   } catch (error) {
+    unsubscribeLocale?.();
+    unsubscribeLocale = null;
     if (moved && previousCwd) {
       try {
         process.chdir(previousCwd);

@@ -137,10 +137,12 @@ describe('locale routes (HTTP)', () => {
   test('language switcher links exist on every locale page', async () => {
     const expectations: Array<[string, string, string]> = [
       // [path, href to the other locale, href to the current locale]
-      ['/', '/en', '/'],
-      ['/en', '/', '/en'],
-      ['/configure', '/en/configure', '/configure'],
-      ['/en/configure', '/configure', '/en/configure'],
+      // Both options carry an explicit ?lang= target (ui-lang fix): the
+      // cookie alone would 302 a switcher click straight back.
+      ['/', '/en?lang=en', '/?lang=pt-BR'],
+      ['/en', '/?lang=pt-BR', '/en?lang=en'],
+      ['/configure', '/en/configure?lang=en', '/configure?lang=pt-BR'],
+      ['/en/configure', '/configure?lang=pt-BR', '/en/configure?lang=en'],
     ];
     for (const [path, otherHref, selfHref] of expectations) {
       const res = await app.request(path);

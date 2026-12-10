@@ -6,13 +6,15 @@
  *    appending ` <episode>` narrows fansub rows and cuts cross-episode misses;
  *  - `disp=attachments` is mandatory — without it the page shows episode rows
  *    instead of subtitle files;
- *  - up to 2 pages, stop after page 1 when it yields fewer than 10 hits;
+ *  - primary host is animetosho.net; when it answers non-200 or yields zero
+ *    parsed anchors, the same term is retried once on the legacy .org host;
+ *  - up to 2 pages, stop after a page yields fewer than 10 hits;
  *  - parsing is regex over anchor tags (attribute-order tolerant), never a DOM;
  *  - search() NEVER throws: any failure degrades to `{ subtitles: [] }`.
  */
 
 import { createLogger } from '../logging/logger';
-import { normalizeLang } from '../matching/languages';
+import { normalizeLanguage, normalizeLang } from '../matching/languages';
 import type { SearchQuery, SubtitleCandidate, SubtitleFormat } from '../types';
 import { request } from './base';
 import type {
@@ -22,25 +24,26 @@ import type {
   SearchOptions,
 } from './base';
 
-const BASE_URL = 'https://animetosho.org';
+/** Live host (2026-12): the .org domain no longer serves attachments. */
+const BASE_URL = 'https://animetosho.net';
+/** Legacy host — one retry only, never primary. */
+const FALLBACK_BASE_URL = 'https://animetosho.org';
 /** Browser UA — the search page is scraped, not called as an API. */
 const UA =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64; rv:128.0) Gecko/20100101 Firefox/128.0';
 /** Per-request budget when the caller does not supply one (task contract). */
 const DEFAULT_TIMEOUT_MS = 5_000;
 const MAX_PAGES = 2;
-/** Page 1 with fewer hits than this means there are no further pages. */
+/** A page with fewer hits than this means there are no further pages. */
 const MIN_RESULTS_FOR_NEXT_PAGE = 10;
 
 const log = createLogger('info', { provider: 'animetosho' });
 
 /**
- * Public reason surfaced through provider health when the source is left off:
- * as of the current site the attachment links are gone from both the search
- * page and the view pages, so every scrape is a guaranteed 5s miss.
+ * Health reason surfaced only when the operator opts out. The source is
+ * healthy by default; `ANIMETOSHO_DISABLE=1` is the explicit opt-out.
  */
-export const ANIMETOSHO_DEGRADED_REASON = 'site no longer exposes subtitle attachments';
-
+export const ANIMETOSHO_DISABLED_REASON = 'disabled via ANIMETOSHO_DISABLE=1';
 
 /**
  * Download rows: `<a ... href="/download/<id>/subs/file/<fileId>" ...>label</a>`.
@@ -53,27 +56,28 @@ const ANCHOR_RE =
 
 /** Format tokens the label bracket may carry (reference pattern). */
 const BRACKET_FORMAT_RE = /\[([a-z]+),\s*(ASS|SRT|VTT|SUB)\]/i;
+/** Language token in the same bracket, e.g. `[por, ASS]`. */
+const BRACKET_LANGUAGE_RE = /\[\s*([a-z]{2,3})\s*,/i;
 /** SubtitleFormat union minus `unknown` — the recognized file extensions. */
 const KNOWN_EXTENSIONS = ['srt', 'vtt', 'ass', 'ssa', 'zip', 'xz', 'gz'];
 /** Marker of the site's per-result row wrapper, used to scope release lookup. */
 const ROW_MARKER = 'home_list_entry';
 /** Title/link anchors that carry the release name near an attachment. */
 const TITLE_LINK_RE =
-  /class="[^"]*(?:link|title)[^"]*"[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>|<a[^>]*class="[^"]*(?:link|title)[^"]*"[^>]*>([\s\S]*?)<\/a>/gi;
+  /class="(?:link|title)"[^>]*>\s*<a[^>]*>([\s\S]*?)<\/a>|<a[^>]*class="(?:link|title)"[^>]*>([\s\S]*?)<\/a>/gi;
 const TAG_RE = /<[^>]+>/g;
 
 export class AnimeToshoProvider implements Provider {
   readonly name = 'animetosho';
   /**
-   * Off by default: the site stopped exposing subtitle attachments, so the
-   * scrape can only burn the 5s budget and return zero. Opt in for
-   * experiments with `ANIMETOSHO_ENABLE=1`; the class itself is kept intact.
+   * On by default: the live host serves subtitle attachments again and the
+   * scrape is keyless. `ANIMETOSHO_DISABLE=1` is the explicit opt-out.
    */
   readonly enabled: boolean;
 
   constructor() {
-    // Stateless scraper: no credentials, only the env opt-in.
-    this.enabled = process.env.ANIMETOSHO_ENABLE === '1';
+    // Stateless scraper: no credentials, only the env opt-out.
+    this.enabled = process.env.ANIMETOSHO_DISABLE !== '1';
   }
 
   health(): ProviderHealth {
@@ -81,7 +85,7 @@ export class AnimeToshoProvider implements Provider {
       id: this.name,
       name: this.name,
       ok: this.enabled,
-      lastError: this.enabled ? undefined : ANIMETOSHO_DEGRADED_REASON,
+      lastError: this.enabled ? undefined : ANIMETOSHO_DISABLED_REASON,
       checkedAt: new Date().toISOString(),
     };
   }
@@ -95,23 +99,16 @@ export class AnimeToshoProvider implements Provider {
       // bare "Wistoria" returns every episode (reference behavior).
       const term = query.episode != null ? `${query.title} ${query.episode}` : query.title;
 
-      const all: SubtitleCandidate[] = [];
-      for (let page = 1; page <= MAX_PAGES; page++) {
-        const res = await request(
-          buildSearchUrl(term, page),
-          { headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml' } },
-          { signal: opts.signal, timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS },
-        );
-        if (!res.ok) {
-          log.warn('search http error', { status: res.status });
-          return { subtitles: [] };
-        }
-        const hits = parsePage(await res.text(), page);
-        all.push(...hits);
-        // Page 1 (or any page) came back short → no further pages exist.
-        if (hits.length < MIN_RESULTS_FOR_NEXT_PAGE) break;
+      let hits = await this.searchHost(BASE_URL, term, opts);
+      // Graceful fallback: retry the same term once on the legacy host when
+      // the primary is non-200 or parsed nothing. Never thrown to the caller.
+      if ((!hits || hits.length === 0) && !opts.signal?.aborted) {
+        log.warn('primary host empty, retrying fallback', { fallback: FALLBACK_BASE_URL });
+        const fallbackHits = await this.searchHost(FALLBACK_BASE_URL, term, opts);
+        if (fallbackHits && fallbackHits.length > 0) hits = fallbackHits;
       }
 
+      const all = hits ?? [];
       const seen = new Set<string>();
       const unique = all.filter((sub) => {
         if (seen.has(sub.id)) return false;
@@ -125,16 +122,54 @@ export class AnimeToshoProvider implements Provider {
       return { subtitles: [] };
     }
   }
+
+  /**
+   * Scrape up to MAX_PAGES from one host. Returns null when page 1 failed
+   * (network/non-200) so the caller can fall back; returns [] when the host
+   * answered but exposed zero attachment anchors.
+   */
+  private async searchHost(
+    baseUrl: string,
+    term: string,
+    opts: SearchOptions,
+  ): Promise<SubtitleCandidate[] | null> {
+    const all: SubtitleCandidate[] = [];
+    for (let page = 1; page <= MAX_PAGES; page++) {
+      let res: Response;
+      try {
+        res = await request(
+          buildSearchUrl(baseUrl, term, page),
+          { headers: { 'User-Agent': UA, Accept: 'text/html,application/xhtml+xml' } },
+          { signal: opts.signal, timeoutMs: opts.timeoutMs ?? DEFAULT_TIMEOUT_MS },
+        );
+      } catch (err) {
+        log.warn('search request failed', {
+          host: baseUrl,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        return page === 1 ? null : all.length > 0 ? all : null;
+      }
+      if (!res.ok) {
+        log.warn('search http error', { host: baseUrl, status: res.status });
+        return page === 1 ? null : all.length > 0 ? all : null;
+      }
+      const hits = parsePage(await res.text(), page, baseUrl);
+      all.push(...hits);
+      // Page 1 (or any page) came back short → no further pages exist.
+      if (hits.length < MIN_RESULTS_FOR_NEXT_PAGE) break;
+    }
+    return all;
+  }
 }
 
 /** `disp=attachments` is required; page 2+ appends `&page=N`. */
-function buildSearchUrl(term: string, page: number): string {
-  const url = `${BASE_URL}/search?q=${encodeURIComponent(term)}&disp=attachments`;
+function buildSearchUrl(baseUrl: string, term: string, page: number): string {
+  const url = `${baseUrl}/search?q=${encodeURIComponent(term)}&disp=attachments`;
   return page > 1 ? `${url}&page=${page}` : url;
 }
 
 /** Extract every attachment anchor from one results page. */
-function parsePage(html: string, page: number): SubtitleCandidate[] {
+export function parsePage(html: string, page: number, baseUrl = BASE_URL): SubtitleCandidate[] {
   const out: SubtitleCandidate[] = [];
   ANCHOR_RE.lastIndex = 0;
   let m: RegExpExecArray | null;
@@ -144,19 +179,22 @@ function parsePage(html: string, page: number): SubtitleCandidate[] {
     const label = stripTags(m[3] ?? '');
     if (!label) continue;
 
-    const url = href.startsWith('/') ? `${BASE_URL}${href}` : href;
+    const url = href.startsWith('/') ? `${baseUrl}${href}` : href;
     const fileId = href.match(/\/subs\/file\/(\d+)/)?.[1] ?? `x${page}-${out.length}`;
     const format = detectFormat(label, href);
+    const flag = detectFlag(label);
+    const release = markRelease(extractRelease(html, m.index, label), flag.tag);
 
     out.push({
       provider: 'animetosho',
       id: `animetosho-${fileId}`,
       url,
       language: detectLanguage(label),
-      release: extractRelease(html, m.index, label),
+      release,
       format,
       // Spec: fileName from the path tail (query/hash stripped).
       fileName: pathTail(href) || fileId,
+      ...(flag.hearingImpaired ? { hearingImpaired: true } : {}),
     });
   }
   return out;
@@ -165,15 +203,17 @@ function parsePage(html: string, page: number): SubtitleCandidate[] {
 /**
  * Reference language rules — order matters:
  * 1. European markers (Portuguese[PT], pt-pt, Portugal…) → `ptg`;
- * 2. generic Portuguese / Brazilian markers → `pob`;
+ * 2. Brazilian markers (`[por]` + Brazil / Brazilian / Brazil) → `pob`;
+ *    generic Portuguese / pt-br → `pob` as before;
  * 3. the reference pattern list, canonical ISO 639-2/B codes;
- * 4. normalizeLang(label) — shared normalizer, 'eng' default.
+ * 4. the bracket token (`[ind, SRT]`) through the shared table;
+ * 5. normalizeLang(label) — shared normalizer, 'eng' default.
  */
-function detectLanguage(label: string): string {
+export function detectLanguage(label: string): string {
   if (/portuguese\s*\[\s*pt\s*\]|por-pt|pt-pt|portugal|european\s+portuguese/i.test(label)) {
     return 'ptg';
   }
-  if (/portuguese|brazilian|por-br|pt-br|\bpob\b|\bpb\b/i.test(label)) {
+  if (/portuguese|brazilian|\bbrazil\b|por-br|pt-br|\bpob\b|\bpb\b/i.test(label)) {
     return 'pob';
   }
 
@@ -204,8 +244,46 @@ function detectLanguage(label: string): string {
   for (const [re, code] of patterns) {
     if (re.test(label)) return code;
   }
+  // Bracket token (`[ind, SRT]`, `[may, ASS]`) is a real ISO/2B code and is
+  // safer than feeding the whole label to the loose normalizer.
+  const bracketCode = label.match(BRACKET_LANGUAGE_RE)?.[1];
+  if (bracketCode) {
+    const normalized = normalizeLanguage(bracketCode);
+    if (normalized) return normalized;
+  }
+  // Some rows are a bare code + format bracket (`ind [SRT]`); the leading
+  // token is the language unless it is a variant marker.
+  const bareCode = label.match(/^([a-z]{2,3})\s*\[\s*(?:ass|srt|vtt|sub)\s*\]$/i)?.[1];
+  if (bareCode && !/^(?:sdh|cc|hi|forced)$/i.test(bareCode)) {
+    const normalized = normalizeLanguage(bareCode);
+    if (normalized) return normalized;
+  }
   // Spec: language = normalizeLang(label text) — shared normalizer, 'eng' default.
   return normalizeLang(label);
+}
+
+/**
+ * Variant marker carried by the label: `(Forced)` / `(SDH)` / `(CC)`.
+ * Full subtitles carry no marker so the scorer can prefer them. SDH/CC also
+ * set the existing `hearingImpaired` flag; Forced is exposed through the
+ * release string (`[Forced]`) — no new candidate fields.
+ */
+function detectFlag(label: string): { tag?: string; hearingImpaired: boolean } {
+  if (/\bforced\b/i.test(label)) return { tag: 'Forced', hearingImpaired: false };
+  if (/\bsdh\b/i.test(label) || /hearing[-\s]?impaired/i.test(label)) {
+    return { tag: 'SDH', hearingImpaired: true };
+  }
+  if (/\(\s*cc\s*\)|\bclosed\s+captions?\b/i.test(label)) {
+    return { tag: 'CC', hearingImpaired: true };
+  }
+  return { hearingImpaired: false };
+}
+
+/** Append `[Forced]` / `[SDH]` / `[CC]` once, preserving the release string. */
+function markRelease(release: string, tag?: string): string {
+  if (!tag) return release;
+  if (new RegExp(`\\b${tag}\\b`, 'i').test(release)) return release;
+  return `${release} [${tag}]`;
 }
 
 /**

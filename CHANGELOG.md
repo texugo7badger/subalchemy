@@ -2,6 +2,31 @@
 
 Datas em formato ISO (AAAA-MM-DD). Estrutura inspirada em Keep a Changelog.
 
+## [0.1.8] - 2026-12-09
+
+### Adicionado
+
+- **Legendas de anime via AnimeTosho `.net`.** O provedor de anime volta a
+  servir anexos pelo host primário `animetosho.net` (fallback `.org`), baixa
+  os formatos **ASS e XZ** e converte para SRT limpo no mesmo caminho das
+  demais fontes. Medido na porta 7798 (instância descartável): `tt15792808:2:10`
+  (Aoashi) e `tt9335498:1:1` (Demon Slayer) devolvem linha `lang:"pob"` — a
+  lacuna de anime fecha com 8 candidatos `pob` vindo só do `animetosho` de um
+  total de 136.
+
+### Corrigido
+
+- **A bandeja segue o idioma da interface.** Os rótulos passam a ser
+  `Abrir SubAlchemy` / `Iniciar com o PC` / `Sair` em pt-BR (e `Open
+  SubAlchemy` / `Start with PC` / `Quit` em inglês) conforme o idioma
+  escolhido na tela de configuração — em vez de fixos em inglês em qualquer
+  locale.
+- **O trocador de idioma não entra em loop.** `/en/configure` →
+  `/configure?lang=pt-BR` → `/configure?lang=en` termina cada etapa no URL
+  certo com o cookie `sa_lang` correspondente (0 redirecionos ao trocar para
+  pt-BR, 1 ao voltar para `/en/configure`), e a preferência persiste em
+  requisições seguintes.
+
 ## [0.1.7] - 2026-12-08
 
 ### Alterado

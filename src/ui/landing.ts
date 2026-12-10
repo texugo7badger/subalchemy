@@ -16,8 +16,11 @@ type TFn = (key: Parameters<typeof t>[1], vars?: Record<string, string | number>
 
 /** Segmented PT | EN switcher — gold active fill, 44px targets, aria-current. */
 export function langSwitcher(locale: Locale, page: '/' | '/configure'): string {
-  const ptPath = page;
-  const enPath = page === '/' ? '/en' : '/en/configure';
+  // Explicit `?lang=` on both options: the cookie alone would 302 the user
+  // straight back (resolveLocale prefers the cookie), so the escape hatch
+  // must ride in the URL — honored once, then re-set by the redirect route.
+  const ptPath = page === '/' ? '/?lang=pt-BR' : '/configure?lang=pt-BR';
+  const enPath = page === '/' ? '/en?lang=en' : '/en/configure?lang=en';
   const link = (to: string, label: string, hreflang: string, active: boolean) =>
     `<a class="lang-opt${active ? ' active' : ''}" href="${to}" hreflang="${hreflang}"${
       active ? ' aria-current="true"' : ''

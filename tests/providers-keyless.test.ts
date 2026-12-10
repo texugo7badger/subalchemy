@@ -14,7 +14,7 @@ import {
 import { resolveAllowLegacy } from '../src/config/userConfig';
 import {
   AnimeToshoProvider,
-  ANIMETOSHO_DEGRADED_REASON,
+  ANIMETOSHO_DISABLED_REASON,
 } from '../src/providers/animetosho';
 import {
   OpenSubtitlesProvider,
@@ -58,7 +58,7 @@ beforeEach(() => {
   // Pin the keyless path regardless of the developer's shell.
   delete process.env.OS_API_KEY;
   delete process.env.OS_ALLOW_LEGACY;
-  delete process.env.ANIMETOSHO_ENABLE;
+  delete process.env.ANIMETOSHO_DISABLE;
 });
 
 afterEach(() => {
@@ -213,24 +213,25 @@ describe('allowLegacy default', () => {
   });
 });
 
-describe('AnimeTosho degrade', () => {
-  test('disabled by default with a health reason', () => {
-    const provider = new AnimeToshoProvider();
-    expect(provider.enabled).toBe(false);
-    const health = provider.health();
-    expect(health.ok).toBe(false);
-    expect(health.lastError).toBe(ANIMETOSHO_DEGRADED_REASON);
-  });
-
-  test('ANIMETOSHO_ENABLE=1 opts back in', () => {
-    process.env.ANIMETOSHO_ENABLE = '1';
+describe('AnimeTosho enablement', () => {
+  test('enabled by default, healthy, no error row', () => {
     const provider = new AnimeToshoProvider();
     expect(provider.enabled).toBe(true);
-    expect(provider.health().lastError).toBeUndefined();
-    delete process.env.ANIMETOSHO_ENABLE;
+    const health = provider.health();
+    expect(health.ok).toBe(true);
+    expect(health.lastError).toBeUndefined();
+  });
+
+  test('ANIMETOSHO_DISABLE=1 opts out with a health reason', () => {
+    process.env.ANIMETOSHO_DISABLE = '1';
+    const provider = new AnimeToshoProvider();
+    expect(provider.enabled).toBe(false);
+    expect(provider.health().lastError).toBe(ANIMETOSHO_DISABLED_REASON);
+    delete process.env.ANIMETOSHO_DISABLE;
   });
 
   test('disabled search makes no request', async () => {
+    process.env.ANIMETOSHO_DISABLE = '1';
     let calls = 0;
     mock(() => {
       calls += 1;
@@ -242,6 +243,7 @@ describe('AnimeTosho degrade', () => {
 
     expect(result.subtitles).toEqual([]);
     expect(calls).toBe(0);
+    delete process.env.ANIMETOSHO_DISABLE;
   });
 });
 
@@ -257,7 +259,7 @@ const KEYLESS_ENV_KEYS = [
   'SUBDL_API_KEY',
   'SUBSOURCE_API_KEY',
   'WYZIE_API_KEY',
-  'ANIMETOSHO_ENABLE',
+  'ANIMETOSHO_DISABLE',
 ] as const;
 
 function withCleanEnv<T>(fn: () => T): T {
@@ -283,22 +285,25 @@ function enabledNames(env: ReturnType<typeof loadEnv>): string[] {
 }
 
 describe('env OS_ALLOW_LEGACY default (keyless server)', () => {
-  test('clean server env defaults legacy ON and enables opensubtitles', () => {
+  test('clean server env defaults legacy ON and enables both keyless sources', () => {
     withCleanEnv(() => {
       const env = loadEnv({ mode: 'server' });
       expect(env.osAllowLegacy).toBe(1);
-      expect(enabledNames(env)).toEqual(['opensubtitles']);
-      expect(providerBootState(env)).toEqual({ enabled: ['opensubtitles'], keylessOnly: true });
+      expect(enabledNames(env)).toEqual(['opensubtitles', 'animetosho']);
+      expect(providerBootState(env)).toEqual({
+        enabled: ['opensubtitles', 'animetosho'],
+        keylessOnly: false,
+      });
     });
   });
 
-  test('server with OS_ALLOW_LEGACY=0 has zero providers without keys', () => {
+  test('server with OS_ALLOW_LEGACY=0 still has the keyless animetosho source', () => {
     withCleanEnv(() => {
       process.env.OS_ALLOW_LEGACY = '0';
       const env = loadEnv({ mode: 'server' });
       expect(env.osAllowLegacy).toBe(0);
-      expect(enabledNames(env)).toEqual([]);
-      expect(providerBootState(env)).toEqual({ enabled: [], keylessOnly: false });
+      expect(enabledNames(env)).toEqual(['animetosho']);
+      expect(providerBootState(env)).toEqual({ enabled: ['animetosho'], keylessOnly: false });
     });
   });
 
@@ -308,7 +313,7 @@ describe('env OS_ALLOW_LEGACY default (keyless server)', () => {
       process.env.OS_API_KEY = 'sk-unit-test';
       const env = loadEnv({ mode: 'server' });
       expect(env.osAllowLegacy).toBe(0);
-      expect(enabledNames(env)).toEqual(['opensubtitles']);
+      expect(enabledNames(env)).toEqual(['opensubtitles', 'animetosho']);
       expect(providerBootState(env).keylessOnly).toBe(false);
     });
   });
@@ -316,7 +321,10 @@ describe('env OS_ALLOW_LEGACY default (keyless server)', () => {
   test('desktop behaviour is unchanged: ON by default, explicit 0 opts out', () => {
     withCleanEnv(() => {
       expect(loadEnv({ mode: 'desktop' }).osAllowLegacy).toBe(1);
-      expect(providerBootState(loadEnv({ mode: 'desktop' })).keylessOnly).toBe(true);
+      expect(providerBootState(loadEnv({ mode: 'desktop' })).enabled).toEqual([
+        'opensubtitles',
+        'animetosho',
+      ]);
       process.env.OS_ALLOW_LEGACY = '0';
       expect(loadEnv({ mode: 'desktop' }).osAllowLegacy).toBe(0);
     });

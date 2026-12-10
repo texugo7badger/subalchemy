@@ -25,6 +25,7 @@ import { lanUrls } from '../runtime/lan';
 import { renderLanding } from './landing';
 import { renderConfigure } from './configure';
 import { isLocale, LANG_COOKIE, type Locale, DEFAULT_LOCALE } from './i18n';
+import { setUiLocale } from '../runtime/uiLang';
 
 /** Loopback hostnames: a TV can never reach them, and HTTPS there is invalid. */
 function isLoopbackHost(hostname: string): boolean {
@@ -135,6 +136,19 @@ export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
     envAllowLegacy: env.osAllowLegacy === 1,
   });
 
+  /**
+   * Mirror an explicit choice into the process-readable store so the tray can
+   * speak the same language. Best effort: a failed write must not break the
+   * page render or the cookie.
+   */
+  const rememberLocale = (locale: Locale): void => {
+    try {
+      setUiLocale(env.dataDir, locale);
+    } catch {
+      // The tray falls back to pt-BR; the browser still has its cookie.
+    }
+  };
+
   const servePage = (page: '/' | '/configure') =>
     async (c: Context): Promise<Response> => {
       const baseUrl = requestBaseUrl(c, env.baseUrl);
@@ -142,6 +156,7 @@ export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
       if (fromQuery) {
         // ?lang honored once: set the cookie, land on the canonical path.
         withLangCookie(c, locale);
+        rememberLocale(locale);
         const target = locale === 'en' ? (page === '/' ? '/en' : '/en/configure') : page;
         const here = new URL(c.req.url).pathname;
         if (target !== here) return c.redirect(target, 302);
@@ -160,9 +175,11 @@ export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
       // /en paths are explicit English; a ?lang=pt-BR opt-out redirects back.
       if (c.req.query('lang') === 'pt-BR') {
         withLangCookie(c, 'pt-BR');
+        rememberLocale('pt-BR');
         return c.redirect(page, 302);
       }
       withLangCookie(c, 'en');
+      rememberLocale('en');
       return render(c, 'en', baseUrl, page, allowLegacyDefault);
     };
 

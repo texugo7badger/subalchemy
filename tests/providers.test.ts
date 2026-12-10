@@ -361,25 +361,21 @@ describe('animetosho', () => {
       return new Response(html, { status: 200 });
     });
 
-    process.env.ANIMETOSHO_ENABLE = '1';
-    try {
-      const provider = new AnimeToshoProvider();
-      const { subtitles } = await provider.search(query({ imdbId: undefined, title: 'Wistoria', languages: ['pob'] }));
-      expect(urls.length).toBeGreaterThanOrEqual(1);
-      expect(subtitles).toHaveLength(3); // <10 on page 1 → single page
+    delete process.env.ANIMETOSHO_DISABLE;
+    const provider = new AnimeToshoProvider();
+    const { subtitles } = await provider.search(query({ imdbId: undefined, title: 'Wistoria', languages: ['pob'] }));
+    expect(urls.length).toBeGreaterThanOrEqual(1);
+    expect(subtitles).toHaveLength(3); // <10 on page 1 → single page
 
-      const [br, eng, pt] = subtitles as SubtitleCandidate[];
-      expect(br?.language).toBe('pob');
-      expect(br?.format).toBe('ass');
-      expect(br?.url).toBe('https://animetosho.org/download/616712/subs/file/61736');
-      expect(br?.release).toBe('[Erai-raws] Wistoria - 05');
-      expect(eng?.language).toBe('eng');
-      expect(eng?.format).toBe('srt');
-      expect(pt?.language).toBe('ptg'); // PT marker wins over generic
-      expect(pt?.id).toBe('animetosho-61740');
-    } finally {
-      delete process.env.ANIMETOSHO_ENABLE;
-    }
+    const [br, eng, pt] = subtitles as SubtitleCandidate[];
+    expect(br?.language).toBe('pob');
+    expect(br?.format).toBe('ass');
+    expect(br?.url).toBe('https://animetosho.net/download/616712/subs/file/61736');
+    expect(br?.release).toBe('[Erai-raws] Wistoria - 05');
+    expect(eng?.language).toBe('eng');
+    expect(eng?.format).toBe('srt');
+    expect(pt?.language).toBe('ptg'); // PT marker wins over generic
+    expect(pt?.id).toBe('animetosho-61740');
   });
 
   test('missing title returns empty without fetching', async () => {

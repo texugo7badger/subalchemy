@@ -1,3 +1,100 @@
+# Notas de release — SubAlchemy v0.1.8
+
+**Data: 09/12/2026** · canal `stable` · addon `org.subalchemy.addon`
+
+## O que mudou (pt-BR)
+
+**Legendas de anime voltam — AnimeTosho `.net`.** O provedor de anime usa o
+host primário `animetosho.net` (fallback `.org`), baixa anexos **ASS e XZ** e
+converte para **SRT limpo** no mesmo caminho das demais fontes. Medido ao vivo
+em instância descartável (porta 7798): `tt15792808:2:10` (Aoashi) e
+`tt9335498:1:1` (Demon Slayer) devolvem linha `lang:"pob"` — **8 dos 136
+candidatos** desta consulta vêm só do `animetosho`, e o SRT servido passou em
+todas as checagens (346 cues, 22.767 bytes, sem marcação de ASS, UTF-8 válido).
+
+**A bandeja segue o idioma da interface.** Os rótulos passam a ser `Abrir
+SubAlchemy` / `Iniciar com o PC` / `Sair` em pt-BR — e `Open SubAlchemy` /
+`Start with PC` / `Quit` em inglês — conforme o idioma escolhido na tela de
+configuração, em vez de fixos em inglês em qualquer locale.
+
+**O trocador de idioma não entra em loop.** `/en/configure` →
+`/configure?lang=pt-BR` → `/configure?lang=en` termina cada etapa no URL
+certo com o cookie `sa_lang` correspondente (0 redirecionos ao trocar para
+pt-BR, 1 ao voltar para `/en/configure`), e a preferência persiste nas
+requisições seguintes.
+
+**A cobertura de pt-BR depende da fonte.** A legenda `pob` aparece apenas
+quando a fonte tem a legenda para aquele título. **Nem todo título tem
+pt-BR** — nada aqui promete cobertura universal.
+
+### Verificação
+
+`bun run typecheck` limpo (exit 0) · `bun test` verde (**394 pass / 0 fail /
+2620 expects / 23 arquivos**) · `bun run scripts/verify.ts` **5/5** · gate
+`evidence/anime-e2e-0.1.8.json` (**verdict PASS**, 5/5 critérios: anime,
+SRT, contrato de idioma, troca de idioma, build+testes) · cinco alvos
+reconstruídos com ícone do Windows aplicado · `release/update-manifest.json`
+(0.1.8, 5/5 sha256+bytes), `dist/checksums.txt` e `release/checksums.txt`
+regenerados dos binários reais · `sha256sum -c dist/checksums.txt` **5/5 OK**.
+
+### Atualização
+
+Baixe o binário da sua plataforma em
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.8> e confira o
+SHA-256 em `release/checksums.txt`. O addon não muda: mesma manifestação
+`org.subalchemy.addon`, mesma URL — só a versão reportada sobe para 0.1.8.
+
+---
+
+# Release notes — SubAlchemy v0.1.8
+
+**Date: 2026-12-09** · channel `stable` · addon `org.subalchemy.addon`
+
+## What changed (English)
+
+**Anime subtitles are back — AnimeTosho `.net`.** The anime provider uses the
+primary host `animetosho.net` (fallback `.org`), downloads **ASS and XZ**
+attachments and converts them to **clean SRT** on the same path as every other
+source. Measured live on a throwaway instance (port 7798): `tt15792808:2:10`
+(Aoashi) and `tt9335498:1:1` (Demon Slayer) both return a `lang:"pob"` row —
+**8 of the 136 candidates** for that query come from `animetosho` alone — and
+the served SRT passed every check (346 cues, 22,767 bytes, no ASS markup,
+valid UTF-8).
+
+**The tray follows the UI language.** Labels are now `Abrir SubAlchemy` /
+`Iniciar com o PC` / `Sair` in pt-BR — and `Open SubAlchemy` / `Start with PC`
+/ `Quit` in English — matching the language chosen on the configure screen,
+instead of being pinned to English in every locale.
+
+**The language switcher no longer loops.** `/en/configure` →
+`/configure?lang=pt-BR` → `/configure?lang=en` ends each step on the right URL
+with the matching `sa_lang` cookie (0 redirects switching to pt-BR, 1 coming
+back to `/en/configure`), and the preference persists on subsequent requests.
+
+**pt-BR coverage depends on the source.** The `pob` subtitle appears only when
+the source has a subtitle for that title. **Not every title has pt-BR** —
+nothing here promises universal coverage.
+
+### Verification
+
+`bun run typecheck` clean (exit 0) · `bun test` green (**394 pass / 0 fail /
+2620 expects / 23 files**) · `bun run scripts/verify.ts` **5/5** · gate
+`evidence/anime-e2e-0.1.8.json` (**verdict PASS**, 5/5 criteria: anime, SRT,
+language contract, language switch, build+tests) · all five targets rebuilt
+with the Windows icon applied · `release/update-manifest.json` (0.1.8, 5/5
+sha256+bytes), `dist/checksums.txt` and `release/checksums.txt` regenerated
+from the real binaries · `sha256sum -c dist/checksums.txt` **5/5 OK**.
+
+### Updating
+
+Grab your platform binary from
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.8> and check
+its SHA-256 against `release/checksums.txt`. The addon is unchanged: same
+`org.subalchemy.addon` manifest, same URL — only the reported version moves to
+0.1.8.
+
+---
+
 # Notas de release — SubAlchemy v0.1.7
 
 **Data: 09/12/2026** · canal `stable` · addon `org.subalchemy.addon`

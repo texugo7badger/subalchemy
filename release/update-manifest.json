@@ -1,6 +1,6 @@
 {
-  "version": "0.1.7",
-  "releasedAt": "2026-12-09T03:45:51.646Z",
+  "version": "0.1.8",
+  "releasedAt": "2026-12-10T01:05:07.992Z",
   "channel": "stable",
   "addonId": "org.subalchemy.addon",
   "manifestUrl": "https://subalchemy.7badger.com/manifest.json",
@@ -9,41 +9,41 @@
       "os": "linux",
       "arch": "x64",
       "file": "subalchemy-linux-x64",
-      "sha256": "5f2f1b979ef9887b62fb511b86bc9173904a4fa89ad287385a12d742811a02fe",
-      "bytes": 125556912
+      "sha256": "133fb71eef849d5825a34344729d8c57961415bd6f7d9a931ec6aa22a744563f",
+      "bytes": 125561008
     },
     {
       "os": "linux",
       "arch": "arm64",
       "file": "subalchemy-linux-arm64",
-      "sha256": "62d1ee67267f559e0a2f2d3897c31736784d2066f0a8e4ab8ee74152763eddbc",
+      "sha256": "02d34b530e1a2e9a2548861919bdd3a9efa0e3d39ccf38ef9eb2735a0ca53293",
       "bytes": 125619192
     },
     {
       "os": "darwin",
       "arch": "x64",
       "file": "subalchemy-darwin-x64",
-      "sha256": "ff9a07bc55f61fbf4e8c41fa69419bc50854e1de1cc9dffcd3cf9ec8ba55028d",
-      "bytes": 114585904
+      "sha256": "527cf3f285478b68de26bb36048b70e17bad583b04a26d223b464394426b753a",
+      "bytes": 114602288
     },
     {
       "os": "darwin",
       "arch": "arm64",
       "file": "subalchemy-darwin-arm64",
-      "sha256": "17dfc99a30e51c45394c4fba61db70ccd0a454401dac4dc76d7ffca39ac6b823",
-      "bytes": 105622530
+      "sha256": "f8ca5553db7d9206458411bcf35ac0ed9180db2938573ae64992e49213d7cc32",
+      "bytes": 105639042
     },
     {
       "os": "windows",
       "arch": "x64",
       "file": "subalchemy-windows-x64.exe",
-      "sha256": "290fad8ee2271b7f4dc6c0e76abc5b8cd9f8dfa2cb2ad036b85670e6b5d236cf",
-      "bytes": 131720192
+      "sha256": "0b50ed04cee235e8291b7069945a29f9319d1fb6aeb122573f8ee0e706d0967f",
+      "bytes": 131723776
     }
   ],
   "docker": {
     "image": "ghcr.io/texugo7badger/subalchemy",
-    "tag": "v0.1.7"
+    "tag": "v0.1.8"
   },
-  "notes": "v0.1.7: subtitle title-path recovery — when the IMDb path returns nothing, OpenSubtitles now queries by title/episode and merges results without duplicates (measured 0 -> 75 candidates) — and the tray menu is English with three items (Open SubAlchemy / Start with PC / Quit). Bilingual notes: release/RELEASE_NOTES.md"
+  "notes": "v0.1.8: the tray follows the UI language (pt-BR labels when the interface is pt-BR), the language switcher no longer loops, and AnimeTosho .net serves anime subtitles (ASS/XZ converted to clean SRT) Bilingual notes: release/RELEASE_NOTES.md"
 }

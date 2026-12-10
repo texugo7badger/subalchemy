@@ -7,7 +7,8 @@
  * environment:
  *
  *   - opensubtitles: key OR legacy fallback (env OS_ALLOW_LEGACY);
- *   - animetosho: keyless HTML source, always on;
+ *   - animetosho: keyless HTML source, on by default (ANIMETOSHO_DISABLE=1
+ *     is the explicit opt-out);
  *   - subdl / subsource / wyzie: enabled only when their key is set —
  *     an unconfigured key costs zero requests (the manager still reports
  *     them as a health row, never calls them).
