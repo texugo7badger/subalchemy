@@ -2,52 +2,72 @@
   "status": "published",
   "verdict": "PASS",
   "published": true,
-  "published_version": "0.1.7",
-  "tag": "v0.1.7",
-  "commit": "b16272283dd7f7cf458ed25312f0a71290f6ac46",
-  "releaseUrl": "https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.7",
-  "publishedAt": "2026-12-09T03:59:24Z",
+  "published_version": "0.1.8",
+  "tag": "v0.1.8",
+  "commit": "494621d15c58a29b6a680bdd93eb4fd66ecafc66",
+  "releaseUrl": "https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.8",
+  "publishedAt": "2026-12-10T01:08:12Z",
+  "assets": 10,
   "commands": [
+    {
+      "command": "gate: evidence/anime-e2e-0.1.8.json (read first)",
+      "result": "verdict PASS; 5/5 criteria (anime_subtitles, srt_validity, language_contract, language_switch, build_and_tests); failed: []"
+    },
     {
       "command": "bun run typecheck (tsc --noEmit)",
       "result": "exit 0"
     },
     {
       "command": "bun test",
-      "result": "365 pass / 0 fail / 2500 expect / 20 files / 5.07s"
+      "result": "394 pass / 0 fail / 2620 expect / 23 files"
     },
     {
-      "command": "throwaway live proof (--server port 7799, fresh DATA_DIR, OS_ALLOW_LEGACY=1)",
-      "result": "tt0816692 -> HTTP 200 with lang:\"pob\" row (positive); tt15792808:2:10 -> HTTP 200 with no \"pob\" row (non-fabrication); tt41153966:1:3 -> HTTP 200, 0 rows, resolver log path:\"imdb+query\" primaryCount:0 queryCount:75; all lang in Stremio set, no literal \"pt-br\"; instance killed and DATA_DIR deleted"
+      "command": "bun run scripts/verify.ts",
+      "result": "5/5"
     },
     {
       "command": "bun run tray:embed && bun run icons && bun run build:desktop",
-      "result": "CHAIN_EXIT=0, built 5/5, Windows icon patched; all five mtimes >= build start; dist/subalchemy-linux-x64 --version -> SubAlchemy 0.1.7"
+      "result": "5/5 targets built, Windows icon patched"
     },
     {
       "command": "bun run release -- --skip-build && cp dist/checksums.txt release/checksums.txt",
-      "result": "release/update-manifest.json version 0.1.7 with 5 artifacts; dist/att/subalchemy-0.1.7.tar.gz/.zip built"
+      "result": "release/update-manifest.json version 0.1.8, 5/5 sha256+bytes, releasedAt 2026-12-10T01:05:07.992Z; release/checksums.txt identical to dist/checksums.txt"
     },
     {
-      "command": "sha256sum -c dist/checksums.txt",
-      "result": "5/5 OK, exit 0; manifest sha256 matches for all 5"
+      "command": "cd dist && sha256sum -c checksums.txt",
+      "result": "5/5 OK, exit 0"
     },
     {
-      "command": "git ls-remote --tags origin v0.1.7",
-      "result": "261fcc9bbae8570049e06e822f99522cd1604cc9 refs/tags/v0.1.7"
+      "command": "git push origin main && git push origin v0.1.8 (no --force)",
+      "result": "HEAD == origin/main at 494621d15c58a29b6a680bdd93eb4fd66ecafc66; git ls-remote --tags origin v0.1.8 -> 30b2cd44b339903e11bdc6f9ca277351399d0aa0"
     },
     {
-      "command": "gh release view v0.1.7 --json tagName,isDraft,assets",
-      "result": "tag v0.1.7, draft false, 10 assets"
+      "command": "gh release view v0.1.8 --json tagName,isDraft,assets,createdAt",
+      "result": "tag v0.1.8, draft false, 10 assets, publishedAt 2026-12-10T01:08:12Z"
     },
     {
       "command": "curl -sL .../releases/latest/download/update-manifest.json",
-      "result": "\"version\": \"0.1.7\"; linux-x64 sha256 5f2f1b979ef9887b62fb511b86bc9173904a4fa89ad287385a12d742811a02fe == local dist/subalchemy-linux-x64"
+      "result": "\"version\": \"0.1.8\"; linux-x64 sha256 133fb71eef849d5825a34344729d8c57961415bd6f7d9a931ec6aa22a744563f == local dist/subalchemy-linux-x64"
+    },
+    {
+      "command": "install: ~/.local/bin/subalchemy --stop; sh desktop/install.sh --autostart; --version; --background --tray; --status",
+      "result": "SubAlchemy 0.1.8; {\"running\":true,\"pid\":42063,\"port\":7777,\"version\":\"0.1.8\",\"tray\":true,\"healthz\":true}; /api/system/status: version 0.1.8, mode desktop, tray running true, autostart enabled"
+    },
+    {
+      "command": "tracer (a) GET http://192.168.0.6:7777/<cfg>/subtitles/series/tt15792808%3A2%3A10.json",
+      "result": "HTTP 200 with 1 pob row (s_e856bac4e1b8bff287, lang:\"pob\") plus 1 eng row — anime gap closed on the LAN URL the TV uses"
+    },
+    {
+      "command": "tracer (b) bun test tests/tray-i18n.test.ts",
+      "result": "10 pass / 0 fail / 54 expect() calls — labels 'Abrir SubAlchemy' / 'Iniciar com o PC' / 'Sair' asserted at src/runtime/tray.ts:379-380 seam"
+    },
+    {
+      "command": "tracer (c) curl -c/-b jar /en/configure then /configure?lang=pt-BR",
+      "result": "step1 final=/en/configure redirects=0; step2 final=/configure?lang=pt-BR redirects=0; cookie sa_lang=pt-BR"
     }
   ],
-  "voidAssertion": {
-    "id": "tt41153966:1:3",
-    "criterion": "must return >= 1 row AND no wrong-show rows",
-    "whyVoid": "The upstream legacy index returns 75 rows for that title and ALL belong to other shows, so '>= 1 row' and 'zero wrong-show rows' cannot both hold. The assertion is void by contradiction — a planner error, not a product defect; no correct implementation can pass it. Its absence is not a blanket waiver: every other criterion in the gate was proved on this run."
-  }
+  "honestLimits": [
+    "CI on the tag is expected to fail (it failed on every previous tag) — not waited on, per task",
+    "pt-BR coverage depends on the source: a pob row appears only when a source has that title"
+  ]
 }

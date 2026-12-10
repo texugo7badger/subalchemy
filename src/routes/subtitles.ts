@@ -19,8 +19,9 @@ import { resolveAllowLegacy } from '../config/userConfig';
 import { convertToSrt, type ConvertResult } from '../converters';
 import { applySelect, languageMatches } from '../matching';
 import { capRequestedLanguages, iso6391, stremioLang } from '../matching/languages';
-import type { SelectionRejection } from '../matching/select';
+import type { SelectionRejection, SelectedSubtitle } from '../matching/select';
 import type { MatchCandidate } from '../matching/score';
+import { finalizeServed, type ServingVariant } from '../matching/serving';
 import { getCinemetaMeta } from '../meta/cinemeta';
 import { getKitsuTitle } from '../meta/kitsu';
 import { createProviderManager, redactUrl } from '../providers';
@@ -431,9 +432,37 @@ async function handleSubtitles(
 
     const baseUrl = requestBaseUrl(c, deps.env.baseUrl);
     const subtitles: AddonSubtitle[] = [];
+
+    // Collapse user-indistinguishable rows (same Stremio language + same
+    // release, or same source URL) and fix the order before persisting, so
+    // discarded duplicates never reach the store and repeated requests emit
+    // the exact same list.
+    interface ServedSelection extends ServingVariant {
+      selected: SelectedSubtitle;
+      converted: Converted;
+    }
+    const served: ServedSelection[] = [];
     for (const selected of selection.results) {
       const convertedItem = byCandidate.get(selected.candidate);
       if (!convertedItem) continue;
+      const release =
+        selected.candidate.release ??
+        selected.candidate.releaseName ??
+        selected.candidate.fileName ??
+        undefined;
+      served.push({
+        language: selected.language,
+        name: subtitleName(selected.language, selected.quality, selected.fallback),
+        release,
+        url: typeof selected.candidate.url === 'string' ? selected.candidate.url : '',
+        score: selected.score,
+        selected,
+        converted: convertedItem,
+      });
+    }
+
+    for (const row of finalizeServed(served, requested)) {
+      const { selected, converted: convertedItem } = row;
       const candidateId =
         typeof selected.candidate.id === 'string' ? selected.candidate.id : undefined;
       const release =

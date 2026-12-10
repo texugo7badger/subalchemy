@@ -2,8 +2,14 @@
  * AnimeTosho — keyless HTML scrape of the search results page.
  *
  * Behavior contract (reference: AnimeToshoProvider.js, no CommonJS, no cheerio):
- *  - query text is `query.title` (SearchQuery has `title`, not `searchQuery`);
- *    appending ` <episode>` narrows fansub rows and cuts cross-episode misses;
+ *  - search is TITLE-FIRST: `query.title` is the only query text by default.
+ *    `"<title> <episode>"` is a SUPPLEMENT used only when the title-only pass
+ *    carries no candidate with the requested episode marker. Both result sets
+ *    are unioned, deduped by candidate id, and capped at MAX_CANDIDATES;
+ *  - episode filtering is client-side on the release row name: when
+ *    `query.episode != null`, only candidates whose `episodeFromRelease()`
+ *    equals the request survive. Rows with another episode or no marker at all
+ *    are dropped; an empty exact set returns `[]` rather than a guess;
  *  - `disp=attachments` is mandatory — without it the page shows episode rows
  *    instead of subtitle files;
  *  - primary host is animetosho.net; when it answers non-200 or yields zero
@@ -36,6 +42,8 @@ const DEFAULT_TIMEOUT_MS = 5_000;
 const MAX_PAGES = 2;
 /** A page with fewer hits than this means there are no further pages. */
 const MIN_RESULTS_FOR_NEXT_PAGE = 10;
+/** Hard ceiling after union+dedupe so a broad title cannot balloon the scorer. */
+const MAX_CANDIDATES = 200;
 
 const log = createLogger('info', { provider: 'animetosho' });
 
@@ -95,32 +103,69 @@ export class AnimeToshoProvider implements Provider {
       if (!this.enabled) return { subtitles: [] };
       if (!query.title) return { subtitles: [] };
 
-      // Fansub convention: "Title 11" returns only episode-11 rows, while a
-      // bare "Wistoria" returns every episode (reference behavior).
-      const term = query.episode != null ? `${query.title} ${query.episode}` : query.title;
+      const episode = query.episode;
 
-      let hits = await this.searchHost(BASE_URL, term, opts);
-      // Graceful fallback: retry the same term once on the legacy host when
-      // the primary is non-200 or parsed nothing. Never thrown to the caller.
-      if ((!hits || hits.length === 0) && !opts.signal?.aborted) {
-        log.warn('primary host empty, retrying fallback', { fallback: FALLBACK_BASE_URL });
-        const fallbackHits = await this.searchHost(FALLBACK_BASE_URL, term, opts);
-        if (fallbackHits && fallbackHits.length > 0) hits = fallbackHits;
+      // Pass 1 — title only. Appending the episode to the query text is what
+      // destroyed the result set ("Psyren 1" -> 0 anchors vs "Psyren" -> 52
+      // Portuguese anchors): fansub rows name the episode in the release row,
+      // not in the searchable title.
+      let candidates = await this.collect(query.title, opts);
+
+      // Pass 2 — supplement, only when the title-only pass has no row carrying
+      // the requested episode. Union by id so hot rows are never duplicated.
+      if (episode != null && !candidates.some((c) => episodeFromRelease(c.release ?? '') === episode)) {
+        if (!opts.signal?.aborted) {
+          const extra = await this.collect(`${query.title} ${episode}`, opts);
+          const seenIds = new Set(candidates.map((c) => c.id));
+          for (const c of extra) {
+            if (seenIds.has(c.id)) continue;
+            seenIds.add(c.id);
+            candidates.push(c);
+          }
+        }
       }
 
-      const all = hits ?? [];
+      // Client-side episode gate. A wrong subtitle on the TV is worse than
+      // none: S01E06 must never be served for E07 and a season batch must
+      // never masquerade as E07.
+      if (episode != null) {
+        candidates = candidates.filter(
+          (c) => episodeFromRelease(c.release ?? '') === episode,
+        );
+      }
+
+      // Dedupe by candidate id, then cap the total.
       const seen = new Set<string>();
-      const unique = all.filter((sub) => {
+      const unique = candidates.filter((sub) => {
         if (seen.has(sub.id)) return false;
         seen.add(sub.id);
         return true;
       });
-      log.info('search complete', { found: unique.length });
-      return { subtitles: unique };
+      const capped = unique.slice(0, MAX_CANDIDATES);
+      log.info('search complete', {
+        found: capped.length,
+        titleOnly: query.title.length > 0,
+        episode: episode ?? null,
+      });
+      return { subtitles: capped };
     } catch (err) {
       log.warn('search failed', { error: err instanceof Error ? err.message : String(err) });
       return { subtitles: [] };
     }
+  }
+
+  /**
+   * One search term against the live host, with a single .org retry when the
+   * primary is non-200 or parsed nothing. Never throws; a dead pair yields [].
+   */
+  private async collect(term: string, opts: SearchOptions): Promise<SubtitleCandidate[]> {
+    let hits = await this.searchHost(BASE_URL, term, opts);
+    if ((!hits || hits.length === 0) && !opts.signal?.aborted) {
+      log.warn('primary host empty, retrying fallback', { fallback: FALLBACK_BASE_URL });
+      const fallbackHits = await this.searchHost(FALLBACK_BASE_URL, term, opts);
+      if (fallbackHits && fallbackHits.length > 0) hits = fallbackHits;
+    }
+    return hits ?? [];
   }
 
   /**
@@ -160,6 +205,26 @@ export class AnimeToshoProvider implements Provider {
     }
     return all;
   }
+}
+
+/**
+ * Episode number encoded in a release row name, or null when there is none.
+ *
+ * Order: `SxxExx` (most specific), then ` - NN` followed by a boundary
+ * (`PSYREN - 07`, `[Erai-raws] Psyren - 07 [1080p...]`), then `Ep`/`Episode`
+ * (`Ep 7`, `Episode 7`). A resolution (` - 1080p`) or audio (`5.1`) never
+ * matches because the digits must end on a word boundary. `naruto 12v2`
+ * (a version tag, not an episode marker) returns null.
+ */
+export function episodeFromRelease(release: string): number | null {
+  if (!release) return null;
+  const se = release.match(/\bS(\d{1,2})E(\d{1,3})\b/i);
+  if (se) return Number(se[2]);
+  const dash = release.match(/\s-\s(\d{1,3})(?=\b)/);
+  if (dash) return Number(dash[1]);
+  const ep = release.match(/\b(?:Ep|Episode)\.?\s*(\d{1,3})\b/i);
+  if (ep) return Number(ep[1]);
+  return null;
 }
 
 /** `disp=attachments` is required; page 2+ appends `&page=N`. */

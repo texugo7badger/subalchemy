@@ -175,9 +175,9 @@ function collectArtifacts(): { artifacts: Artifact[]; missing: string[] } {
 
 function writeUpdateManifest(version: string, artifacts: Artifact[], missing: string[]): string {
   const notes =
-    `v${version}: the tray follows the UI language (pt-BR labels when the ` +
-    'interface is pt-BR), the language switcher no longer loops, and ' +
-    'AnimeTosho .net serves anime subtitles (ASS/XZ converted to clean SRT) ' +
+    `v${version}: AnimeTosho searches title-first (episode guarded ` +
+    'client-side, variant rows deduplicated) so anime titles that used to ' +
+    'serve only English now return pt-BR ' +
     (missing.length > 0 ? `Pending binaries: ${missing.join(', ')}. ` : '') +
     'Bilingual notes: release/RELEASE_NOTES.md';
 

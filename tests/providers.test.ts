@@ -357,13 +357,15 @@ describe('animetosho', () => {
     mock((url) => {
       urls.push(url);
       expect(url).toContain('disp=attachments');
-      expect(new URL(url).searchParams.get('q')).toBe('Wistoria 2'); // episode variant (episode=2)
+      expect(new URL(url).searchParams.get('q')).toBe('Wistoria'); // title-first
       return new Response(html, { status: 200 });
     });
 
     delete process.env.ANIMETOSHO_DISABLE;
     const provider = new AnimeToshoProvider();
-    const { subtitles } = await provider.search(query({ imdbId: undefined, title: 'Wistoria', languages: ['pob'] }));
+    const { subtitles } = await provider.search(
+      query({ imdbId: undefined, title: 'Wistoria', episode: 5, languages: ['pob'] }),
+    );
     expect(urls.length).toBeGreaterThanOrEqual(1);
     expect(subtitles).toHaveLength(3); // <10 on page 1 → single page
 

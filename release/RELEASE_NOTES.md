@@ -1,3 +1,106 @@
+# Notas de release — SubAlchemy v0.1.9
+
+**Data: 10/12/2026** · canal `stable` · addon `org.subalchemy.addon`
+
+## O que mudou (pt-BR)
+
+**Busca por título antes do episódio no AnimeTosho.** O provedor de anime
+consulta primeiro a página do título (`q=<título>`) e casa os anexos do
+episódio a partir dela, em vez de depender do caminho direto por episódio.
+Medido no gate `evidence/animetosho-title-first-0.1.9.json` (**PASS**): a
+página viva de Psyren expõe **11 âncoras de anexo do episódio 07 em pt-BR**,
+todas mapeadas para `pob`, e um `.ass.xz` baixado converteu para **393 cues de
+SRT limpo** com diálogo em português — o caminho antigo (`q=Psyren 1`)
+devolvia **0 âncoras** e só uma linha `eng`.
+
+**Guarda de episódio.** A seleção recusa arquivo de episódio errado. No gate
+`evidence/anime-langs-0.1.9.json` (**PASS**), o `pob` servido para
+`tt39181351:1:7` (Psyren S01E07) **não é** o arquivo do E06: sha256 distinto,
+393 vs 386 cues e apenas ~2,6% de linhas em comum (só o cold-open) — o mesmo
+vale para `eng` e `spa`.
+
+**Dedupe de variantes.** Linhas que o usuário não consegue diferenciar (mesmo
+`lang` + mesma identidade de release; marcadores `(Forced)`, `CC`, `SDH` e
+`Hearing Impaired` são dobrados na identidade) não são emitidas em duplicata,
+e a ordem final não depende da ordem de chegada dos provedores. No gate:
+**0 chaves duplicadas em 7 respostas** verificadas.
+
+**A cobertura de pt-BR depende da fonte.** A legenda `pob` aparece apenas
+quando a fonte tem a legenda para aquele título. **Nem todo título tem
+pt-BR** — nada aqui promete cobertura universal.
+
+### Verificação
+
+`bun run typecheck` limpo (exit 0) · `bun test` verde (**421 pass / 0 fail /
+2692 expects / 25 arquivos**, 5,02s) · `bun run scripts/verify.ts` **5/5** ·
+gates `evidence/animetosho-title-first-0.1.9.json` e
+`evidence/anime-langs-0.1.9.json` (**verdict PASS** nos dois) · cinco alvos
+reconstruídos com ícone do Windows aplicado (`build 5/5`) ·
+`release/update-manifest.json` (**0.1.9**, 5/5 sha256+bytes) ·
+`dist/checksums.txt` e `release/checksums.txt` regenerados dos binários
+reais · `sha256sum -c dist/checksums.txt` **5/5 OK**.
+
+### Atualização
+
+Baixe o binário da sua plataforma em
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.9> e confira o
+SHA-256 em `release/checksums.txt`. O addon não muda: mesma manifestação
+`org.subalchemy.addon`, mesma URL — só a versão reportada sobe para 0.1.9.
+
+---
+
+# Release notes — SubAlchemy v0.1.9
+
+**Date: 2026-12-10** · channel `stable` · addon `org.subalchemy.addon`
+
+## What changed (English)
+
+**AnimeTosho now searches title-first.** The anime provider queries the title
+page (`q=<title>`) first and matches episode attachments from it, instead of
+relying on the direct episode path. Measured on gate
+`evidence/animetosho-title-first-0.1.9.json` (**PASS**): the live Psyren page
+exposes **11 Brazilian Portuguese episode-07 attachment anchors**, all mapped
+to `pob`, and one downloaded `.ass.xz` converted to **393 cues of clean SRT**
+with Portuguese dialogue — the old path (`q=Psyren 1`) returned **0 anchors**
+and a single `eng` row.
+
+**Episode guard.** Selection refuses to serve the wrong episode's file. On
+gate `evidence/anime-langs-0.1.9.json` (**PASS**), the `pob` served for
+`tt39181351:1:7` (Psyren S01E07) is **not** the E06 file: distinct sha256,
+393 vs 386 cues and only ~2.6% shared lines (cold-open only) — same holds for
+`eng` and `spa`.
+
+**Variant dedupe.** Rows a user cannot tell apart (same `lang` + same release
+identity; `(Forced)`, `CC`, `SDH` and `Hearing Impaired` markers are folded
+into identity) are no longer emitted twice, and final order no longer depends
+on provider completion order. On the gate: **0 duplicate keys across 7
+verified responses**.
+
+**pt-BR coverage depends on the source.** The `pob` subtitle appears only when
+the source has a subtitle for that title. **Not every title has pt-BR** —
+nothing here promises universal coverage.
+
+### Verification
+
+`bun run typecheck` clean (exit 0) · `bun test` green (**421 pass / 0 fail /
+2692 expects / 25 files**, 5.02s) · `bun run scripts/verify.ts` **5/5** ·
+gates `evidence/animetosho-title-first-0.1.9.json` and
+`evidence/anime-langs-0.1.9.json` (**verdict PASS** on both) · all five
+targets rebuilt with the Windows icon applied (`build 5/5`) ·
+`release/update-manifest.json` (**0.1.9**, 5/5 sha256+bytes) ·
+`dist/checksums.txt` and `release/checksums.txt` regenerated from the real
+binaries · `sha256sum -c dist/checksums.txt` **5/5 OK**.
+
+### Updating
+
+Grab your platform binary from
+<https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.9> and check
+its SHA-256 against `release/checksums.txt`. The addon is unchanged: same
+`org.subalchemy.addon` manifest, same URL — only the reported version moves to
+0.1.9.
+
+---
+
 # Notas de release — SubAlchemy v0.1.8
 
 **Data: 09/12/2026** · canal `stable` · addon `org.subalchemy.addon`

@@ -1,6 +1,6 @@
 {
-  "version": "0.1.8",
-  "releasedAt": "2026-12-10T01:05:07.992Z",
+  "version": "0.1.9",
+  "releasedAt": "2026-12-10T03:46:08.091Z",
   "channel": "stable",
   "addonId": "org.subalchemy.addon",
   "manifestUrl": "https://subalchemy.7badger.com/manifest.json",
@@ -9,41 +9,41 @@
       "os": "linux",
       "arch": "x64",
       "file": "subalchemy-linux-x64",
-      "sha256": "133fb71eef849d5825a34344729d8c57961415bd6f7d9a931ec6aa22a744563f",
-      "bytes": 125561008
+      "sha256": "5186afad19e3fb744d4517fcccc75f655e1a189fd07802f7970f3f28b907b415",
+      "bytes": 125565104
     },
     {
       "os": "linux",
       "arch": "arm64",
       "file": "subalchemy-linux-arm64",
-      "sha256": "02d34b530e1a2e9a2548861919bdd3a9efa0e3d39ccf38ef9eb2735a0ca53293",
+      "sha256": "c749da4e5ba59bc35a7d273269c62095c23e4712021aa19f3e55d43d07f039c4",
       "bytes": 125619192
     },
     {
       "os": "darwin",
       "arch": "x64",
       "file": "subalchemy-darwin-x64",
-      "sha256": "527cf3f285478b68de26bb36048b70e17bad583b04a26d223b464394426b753a",
+      "sha256": "a7b0b86bff16f1f7f1694599ed1c2e95c0bb61ad03fd77f0136ec2f055911521",
       "bytes": 114602288
     },
     {
       "os": "darwin",
       "arch": "arm64",
       "file": "subalchemy-darwin-arm64",
-      "sha256": "f8ca5553db7d9206458411bcf35ac0ed9180db2938573ae64992e49213d7cc32",
+      "sha256": "2eff674eeb61011bb89be51e22d5c2d6853b8f27967cd81d6eb2d6259110ce54",
       "bytes": 105639042
     },
     {
       "os": "windows",
       "arch": "x64",
       "file": "subalchemy-windows-x64.exe",
-      "sha256": "0b50ed04cee235e8291b7069945a29f9319d1fb6aeb122573f8ee0e706d0967f",
-      "bytes": 131723776
+      "sha256": "b5ded0f2a7872843cac1c4c54e03ececc22fc87e5b8a171a95311e7f34b0248d",
+      "bytes": 131726336
     }
   ],
   "docker": {
     "image": "ghcr.io/texugo7badger/subalchemy",
-    "tag": "v0.1.8"
+    "tag": "v0.1.9"
   },
-  "notes": "v0.1.8: the tray follows the UI language (pt-BR labels when the interface is pt-BR), the language switcher no longer loops, and AnimeTosho .net serves anime subtitles (ASS/XZ converted to clean SRT) Bilingual notes: release/RELEASE_NOTES.md"
+  "notes": "v0.1.9: AnimeTosho searches title-first (episode guarded client-side, variant rows deduplicated) so anime titles that used to serve only English now return pt-BR Bilingual notes: release/RELEASE_NOTES.md"
 }

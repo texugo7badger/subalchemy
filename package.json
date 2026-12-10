@@ -1,6 +1,6 @@
 {
   "name": "subalchemy",
-  "version": "0.1.8",
+  "version": "0.1.9",
   "description": "Universal subtitle addon for Stremio — 5 providers, on-the-fly SRT conversion, TV-safe. Runs on your PC or a VPS.",
   "type": "module",
   "private": true,

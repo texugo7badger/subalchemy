@@ -2,6 +2,34 @@
 
 Datas em formato ISO (AAAA-MM-DD). Estrutura inspirada em Keep a Changelog.
 
+## [0.1.9] - 2026-12-10
+
+### Adicionado
+
+- **Busca por título antes do episódio no AnimeTosho.** O provedor consulta
+  primeiro a página do título (`q=<título>`) e casa os anexos do episódio a
+  partir dela, em vez de depender do caminho direto por episódio. Gate
+  `evidence/animetosho-title-first-0.1.9.json` (**verdict PASS**): na página
+  viva de Psyren, **11 âncoras de anexo do episódio 07 em pt-BR** — todas
+  mapeadas para `pob` — e um `.ass.xz` baixado converteu para **393 cues de
+  SRT limpo** com diálogo em português; o caminho antigo (`q=Psyren 1`)
+  devolvia **0 âncoras** e só uma linha `eng`.
+
+### Corrigido
+
+- **Guarda de episódio.** A seleção não serve arquivo de episódio errado: no
+  gate `evidence/anime-langs-0.1.9.json` (**verdict PASS**), o `pob` servido
+  para `tt39181351:1:7` (Psyren S01E07) não é o arquivo do E06 — sha256
+  distinto, 393 vs 386 cues e apenas ~2,6% de linhas em comum (só o
+  cold-open), igualmente verificado para `eng` e `spa`.
+- **Dedupe de variantes.** Linhas que o usuário não consegue diferenciar
+  (mesmo `lang` + mesma identidade de release; marcadores `(Forced)`, `CC`,
+  `SDH` e `Hearing Impaired` são dobrados na identidade) não são emitidas em
+  duplicata, e a ordem final não depende mais da ordem de chegada dos
+  provedores — módulo puro `src/matching/serving.ts` com
+  `tests/serving-dedupe.test.ts`; o gate conta **0 chaves duplicadas em 7
+  respostas**.
+
 ## [0.1.8] - 2026-12-09
 
 ### Adicionado

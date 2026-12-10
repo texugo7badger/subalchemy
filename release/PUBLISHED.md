@@ -1,9 +1,9 @@
-# SubAlchemy v0.1.7 — published
+# SubAlchemy v0.1.8 — published
 
-- **Commit:** `b16272283dd7f7cf458ed25312f0a71290f6ac46`
-- **Tag:** `v0.1.7` (annotated, tag object `261fcc9bbae8570049e06e822f99522cd1604cc9`, pushed to origin)
-- **Release:** https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.7
-- **Published:** 2026-12-09T03:59:24Z · draft: false · assets: 10
+- **Commit:** `494621d15c58a29b6a680bdd93eb4fd66ecafc66`
+- **Tag:** `v0.1.8` (annotated, tag object `30b2cd44b339903e11bdc6f9ca277351399d0aa0`, pushed to origin)
+- **Release:** https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.8
+- **Published:** 2026-12-10T01:08:12Z · draft: false · assets: 10
 
 ## Assets (10)
 
@@ -13,21 +13,32 @@
 
 ## What changed
 
-- **Title-path recovery:** when the OpenSubtitles IMDb path returns nothing, the provider now queries by title/episode (`/search/episode-<n>/query-<slug>/season-<s>` or `/search/query-<slug>`) and merges without duplicates — measured 0 → 75 candidates.
-- **English 3-item tray menu:** `Open SubAlchemy` / `Start with PC` / `Quit`, separator before Quit.
+- **Anime subtitles via AnimeTosho `.net`:** primary host `animetosho.net`
+  (fallback `.org`), ASS and XZ attachments converted to clean SRT —
+  `tt15792808:2:10` (Aoashi) and `tt9335498:1:1` (Demon Slayer) both return a
+  `lang:"pob"` row (8 of 136 candidates from `animetosho` alone).
+- **Tray follows the UI language:** `Abrir SubAlchemy` / `Iniciar com o PC` /
+  `Sair` in pt-BR, `Open SubAlchemy` / `Start with PC` / `Quit` in English.
+- **Language switcher no longer loops:** `/en/configure` →
+  `/configure?lang=pt-BR` → `/configure?lang=en` ends each step on the right
+  URL with the matching `sa_lang` cookie.
 
 ## Verification
 
-`bun run typecheck` exit 0 · `bun test` 365 pass / 0 fail / 2500 expect / 20 files ·
-live proof on a throwaway instance (positive `pob` on tt0816692, no `pob` on
-tt15792808:2:10, HTTP 200 with title path `imdb+query primaryCount:0 queryCount:75`
-on tt41153966:1:3) · five targets rebuilt · `sha256sum -c dist/checksums.txt`
-5/5 OK · remote `update-manifest.json` linux-x64 sha matches local binary.
+Gate `evidence/anime-e2e-0.1.8.json` **verdict PASS** (5/5 criteria) ·
+`bun run typecheck` exit 0 · `bun test` **394 pass / 0 fail / 2620 expect /
+23 files** · `bun run scripts/verify.ts` **5/5** · five targets rebuilt with
+the Windows icon patched · `release/update-manifest.json` (0.1.8, 5/5
+sha256+bytes) · `cd dist && sha256sum -c checksums.txt` **5/5 OK** · remote
+`update-manifest.json` reports 0.1.8 with linux-x64 sha matching the local
+binary · local install: `--version` → `SubAlchemy 0.1.8`, `--status` →
+running pid 42063 on :7777, tray true · post-install tracers: LAN pob row on
+`192.168.0.6:7777`, tray-label unit seam 10/10, language switch ends on
+`/configure?lang=pt-BR` with `sa_lang=pt-BR`.
 
-## Note on the earlier hold
+## Honest limits
 
-The earlier FAIL was a **void criterion, not a defect**: it demanded
-`tt41153966:1:3` return `>= 1 row` **and** `no wrong-show rows`, while the
-upstream legacy index returns 75 rows that all belong to other shows — the two
-cannot both hold. The release is published on a coherent criterion set where
-every other gate was proved.
+- CI on the tag is expected to fail (it failed on every previous tag) — not
+  waited on.
+- pt-BR coverage depends on the source: a `pob` row appears only when a
+  source has that title; nothing here promises universal coverage.

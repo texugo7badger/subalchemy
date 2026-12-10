@@ -26,8 +26,10 @@ function mock(handler: Handler): void {
   }) as typeof fetch;
 }
 
+// Host-fallback contract only: no episode gate here (episode filtering is
+// covered by animetosho-search.test.ts), so the whole fixture page is kept.
 function query(partial: Partial<SearchQuery> = {}): SearchQuery {
-  return { type: 'series', title: 'Aoashi', episode: 10, languages: ['pob'], ...partial };
+  return { type: 'series', title: 'Aoashi', languages: ['pob'], ...partial };
 }
 
 beforeEach(() => {
@@ -115,7 +117,8 @@ describe('AnimeToshoProvider host fallback', () => {
     expect(result.subtitles).toHaveLength(62);
     expect(result.subtitles.every((s) => s.url.startsWith('https://animetosho.net/'))).toBe(true);
     expect(urls.every((u) => new URL(u).host === 'animetosho.net')).toBe(true);
-    expect(new URL(urls[0]!).searchParams.get('q')).toBe('Aoashi 10');
+    // Title-first: the episode lives in the release row, not in the query text.
+    expect(new URL(urls[0]!).searchParams.get('q')).toBe('Aoashi');
   });
 
   test('non-200 on .net retries the same term on .org', async () => {
