@@ -45,5 +45,12 @@
     "image": "ghcr.io/texugo7badger/subalchemy",
     "tag": "v0.1.9"
   },
-  "notes": "v0.1.9: AnimeTosho searches title-first (episode guarded client-side, variant rows deduplicated) so anime titles that used to serve only English now return pt-BR Bilingual notes: release/RELEASE_NOTES.md"
+  "notes": "v0.1.9: AnimeTosho searches title-first (episode guarded client-side, variant rows deduplicated) so anime titles that used to serve only English now return pt-BR Bilingual notes: release/RELEASE_NOTES.md",
+  "previous": {
+    "version": "0.1.8",
+    "tag": "v0.1.8",
+    "publishedAt": "2026-12-10T01:08:12Z",
+    "releaseUrl": "https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.8",
+    "note": "record kept for the ship-0.1.8 hop; full 0.1.8 manifest is release/update-manifest.json at commit 494621d"
+  }
 }
