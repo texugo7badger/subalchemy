@@ -1,38 +1,58 @@
 # SubAlchemy v0.1.9 — published
 
-- **Version:** 0.1.9 (VERSION, package.json, src/config/constants.ts, release/stremio-submission.json, release/update-manifest.json)
-- **Tag:** `v0.1.9` (annotated, tag object `9eec40c4cc3e69291a62015ca69b42ca780ced2d` on commit `11ae9ce09583482a406f73d9b12508f53dc9ffa6`, pushed to origin)
-- **Release:** https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.9 — title `SubAlchemy v0.1.9 — legendas de anime em pt-BR`, published 2026-12-10T03:49:47Z, not draft
-- **Assets (10, same set as v0.1.8):** 5 binaries (linux-x64, linux-arm64, darwin-x64, darwin-arm64, windows-x64.exe), checksums.txt, update-manifest.json, stremio-submission.json, icon.ico, icon-512.png
+- **Commit:** `11ae9ce09583482a406f73d9b12508f53dc9ffa6`
+- **Tag:** `v0.1.9` (annotated, tag object `9eec40c4cc3e69291a62015ca69b42ca780ced2d`, pushed to origin)
+- **Release:** https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.9
+- **Published:** 2026-12-10T03:49:47Z · draft: false · assets: 10
+- **Title:** `SubAlchemy v0.1.9 — legendas de anime em pt-BR`
 
-## What shipped
+## Assets (10)
 
-Busca por título antes do episódio no AnimeTosho · guarda de episódio · dedupe de variantes
-(title-first AnimeTosho search + episode guard + variant dedupe).
+`checksums.txt` · `icon-512.png` · `icon.ico` · `stremio-submission.json` ·
+`subalchemy-darwin-arm64` · `subalchemy-darwin-x64` · `subalchemy-linux-arm64` ·
+`subalchemy-linux-x64` · `subalchemy-windows-x64.exe` · `update-manifest.json`
 
-## Evidence
+(Same 10-asset set as v0.1.8; `sha256sum -c dist/checksums.txt` → **5/5 OK**.)
 
-Gate `evidence/anime-langs-0.1.9.json` **verdict PASS** · gates re-run:
-`typecheck` exit 0 · `bun test` **421 pass / 0 fail / 2692 expects / 25 files** ·
-`scripts/verify.ts` **5/5** · `release/update-manifest.json` (0.1.9, 5/5
-sha256+bytes) · `dist/checksums.txt` == `release/checksums.txt` and
-`sha256sum -c dist/checksums.txt` **5/5 OK** · local install `--version` →
-`SubAlchemy 0.1.9`, `--status` → running pid 97208 on :7777 with tray +
-healthz · tracer via LAN base: `tt39181351:1:7` and `tt15792808:2:10` each
-return 1 `lang:"pob"` row, and the pob SRT is a valid 393-cue UTF-8 SRT
-(25552 bytes, sha256 `88fbc22a…3048`, `application/x-subrip`) · full record in
-`evidence/release-0.1.9.json`.
+## What changed
 
-## Limits
+- **Busca por título antes do episódio no AnimeTosho:** the provider queries
+  the title page first and matches episode attachments from it — the live
+  Psyren page exposes **11 pob episode-07 anchors** (old path: 0 anchors,
+  eng-only), one `.ass.xz` converted to **393 clean SRT cues** in Portuguese.
+- **Guarda de episódio:** the `pob` served for `tt39181351:1:7` is provably
+  not the E06 file — distinct sha256, 393 vs 386 cues, ~2.6% shared lines
+  (cold-open only), same for `eng`/`spa`.
+- **Dedupe de variantes:** rows a user cannot tell apart (same `lang` +
+  release identity; Forced/CC/SDH folded) are no longer emitted twice;
+  final order no longer depends on provider completion order — **0 duplicate
+  keys across 7 gate responses**.
 
-CI on the tag was not waited for (expected to fail; local gates are the ship
-gate). The 5 binaries were built earlier in this hop; this session proved them
-by checksum rather than rebuilding. pt-BR coverage still depends on the source
-having the subtitle for the title.
+## Verification
 
-## Install / update
+Gate `evidence/anime-langs-0.1.9.json` **PASS** (+ title-first gate
+**PASS**) · `typecheck` exit 0 · `bun test` **421 pass / 0 fail / 2692
+expects / 25 files** · `verify.ts` **5/5** · build **5/5** with Windows icon
+patched · `update-manifest.json` **0.1.9, 5/5 sha256+bytes** ·
+`sha256sum -c` **5/5 OK** · full record in `evidence/release-0.1.9.json`.
 
-Download your platform binary from the release page and check its SHA-256
-against `release/checksums.txt`. The addon is unchanged: same
-`org.subalchemy.addon` manifest, same URL — only the reported version moves to
-0.1.9.
+## Local install (this machine)
+
+- `--stop` → old pid **42063** stopped (`forced:false`), :7777 confirmed free.
+- `desktop/install.sh --autostart` → exit 0; `--version` prints
+  **`SubAlchemy 0.1.9`**; `--background --tray` → pid **97208**.
+- `--status` → `{"running":true,"pid":97208,"port":7777,"version":"0.1.9","tray":true,"healthz":true}`;
+  `GET /api/system/status` → HTTP 200 (autostart enabled, tray running).
+- **Tracer via LAN base `http://192.168.0.6:7777`:** `tt39181351:1:7` and
+  `tt15792808:2:10` both return HTTP 200 with a `lang:"pob"` row; the pob
+  bytes fetch as `application/x-subrip`, **25552 B / 393 cues / UTF-8**,
+  sha256 `88fbc22a…` — byte-identical to the gate-proven S01E07 file.
+
+## Honest limits
+
+- pt-BR coverage still depends on the source — not every title has `pob`.
+- The route still caps requested languages at 3 (documented in the gate).
+- `GET /api/system/status` reports `port:3737`/`baseUrl http://localhost:3737`
+  while the process demonstrably serves `:7777` (both proven above) — recorded
+  raw in the evidence, not interpreted.
+- CI on tag `v0.1.9` was not waited for (expected red per task).

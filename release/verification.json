@@ -1,72 +1,73 @@
 {
-  "artifact": "verification",
-  "project": "SubAlchemy",
+  "status": "published",
+  "verdict": "PASS",
   "published": true,
-  "status": "PASS",
-  "version": "0.1.9",
   "published_version": "0.1.9",
   "tag": "v0.1.9",
   "commit": "11ae9ce09583482a406f73d9b12508f53dc9ffa6",
-  "tag_object": "9eec40c4cc3e69291a62015ca69b42ca780ced2d",
+  "tagObject": "9eec40c4cc3e69291a62015ca69b42ca780ced2d",
   "releaseUrl": "https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.9",
-  "date": "2026-12-10",
-  "god": "prometheus",
-  "gates": [
+  "publishedAt": "2026-12-10T03:49:47Z",
+  "assets": 10,
+  "commands": [
     {
-      "step": "gate file read first",
-      "command": "read evidence/anime-langs-0.1.9.json",
-      "result": "verdict PASS (3/3 anime titles serve pob with correct episode; episode guard proven; 0 duplicate keys in 7 responses; SRT 393 cues valid UTF-8)"
+      "command": "gate: evidence/anime-langs-0.1.9.json (read first)",
+      "result": "verdict PASS; secondary gate evidence/animetosho-title-first-0.1.9.json also PASS; failed: []"
     },
     {
-      "step": "version bump",
-      "command": "VERSION, package.json, src/config/constants.ts, release/stremio-submission.json -> 0.1.9; CHANGELOG.md ## [0.1.9]; release/RELEASE_NOTES.md pt-BR+EN; scripts/release.ts manifest notes",
-      "result": "all seven surfaces at 0.1.9"
+      "command": "bun run typecheck (tsc --noEmit)",
+      "result": "exit 0"
     },
     {
-      "step": "typecheck",
-      "command": "bun run typecheck",
-      "result": "tsc --noEmit exit 0"
-    },
-    {
-      "step": "tests",
       "command": "bun test",
-      "result": "421 pass, 0 fail, 2692 expect() calls, 421 tests across 25 files, 4.65s"
+      "result": "421 pass / 0 fail / 2692 expect / 25 files / 5.02s"
     },
     {
-      "step": "system verify",
       "command": "bun run scripts/verify.ts",
-      "result": "5/5 checks passed"
+      "result": "5/5"
     },
     {
-      "step": "build + manifest",
-      "command": "bun run tray:embed && bun run icons && bun run build:desktop; bun run release -- --skip-build; cp dist/checksums.txt release/checksums.txt",
-      "result": "5 targets in dist/; release/update-manifest.json version 0.1.9, 5/5 sha256+bytes, releasedAt 2026-12-10T03:46:08.091Z; cmp dist/release checksums identical; sha256sum -c dist/checksums.txt 5/5 OK; linux-x64 sha 5186afad19e3fb744d4517fcccc75f655e1a189fd07802f7970f3f28b907b415 == local dist binary"
+      "command": "bun run tray:embed && bun run icons && bun run build:desktop",
+      "result": "3/3 tray helpers embedded, icons current, 5/5 targets built, Windows icon patched"
     },
     {
-      "step": "commit + tag + push",
-      "command": "git push origin main && git push origin v0.1.9 (no --force)",
-      "result": "HEAD 11ae9ce09583482a406f73d9b12508f53dc9ffa6 == origin/main; annotated tag object 9eec40c4cc3e69291a62015ca69b42ca780ced2d on origin == local"
+      "command": "bun run release -- --skip-build",
+      "result": "release/update-manifest.json 0.1.9 (5/5 sha256+bytes); dist/att archives built; exit 0"
     },
     {
-      "step": "github release",
-      "command": "gh release view v0.1.9 --json tagName,isDraft,publishedAt,assets",
-      "result": "tag v0.1.9, draft false, publishedAt 2026-12-10T03:49:47Z, 10 assets (5 binaries, checksums.txt, update-manifest.json, stremio-submission.json, icon.ico, icon-512.png) — same set as v0.1.8"
+      "command": "cp dist/checksums.txt release/checksums.txt && sha256sum -c dist/checksums.txt",
+      "result": "5/5 OK"
     },
     {
-      "step": "local install",
-      "command": "~/.local/bin/subalchemy --version; --status; GET /healthz; GET /api/system/status",
-      "result": "SubAlchemy 0.1.9; {\"running\":true,\"pid\":97208,\"port\":7777,\"version\":\"0.1.9\",\"tray\":true,\"healthz\":true}; healthz version 0.1.9 mode desktop; /api/system/status version 0.1.9, autostart enabled, tray running true"
+      "command": "git add -u (+ 4 untracked feature files), commit, tag -a v0.1.9, push origin main + v0.1.9",
+      "result": "commit 11ae9ce pushed (494621d..11ae9ce, no --force); annotated tag pushed"
     },
     {
-      "step": "tracer bullet (after install, via LAN base)",
-      "command": "GET http://192.168.0.6:7777/<cfg>/subtitles/series/tt39181351%3A1%3A7.json and tt15792808%3A2%3A10.json; then GET the pob srt URL",
-      "result": "both HTTP 200 with exactly 1 lang:\"pob\" row each; pob SRT GET HTTP 200, application/x-subrip; charset=utf-8, 25552 bytes, sha256 88fbc22ae30b6b997a70c52aa305ddb16e6547adb03f6de004da3d7926263048 (== gate), 393 cues, first cue \"Sabia?\" — bytes are SRT"
+      "command": "gh release create v0.1.9 --title 'SubAlchemy v0.1.9 — legendas de anime em pt-BR' --notes-file release/RELEASE_NOTES.md + 10 assets",
+      "result": "published 2026-12-10T03:49:47Z; 10 assets (5 binaries, checksums.txt, update-manifest.json, stremio-submission.json, icon.ico, icon-512.png) — same set as v0.1.8"
+    },
+    {
+      "command": "install: ~/.local/bin/subalchemy --stop; sh desktop/install.sh --autostart; --version; --background --tray",
+      "result": "stopped pid 42063 (forced:false), :7777 free, install exit 0, 'SubAlchemy 0.1.9', started pid 97208"
+    },
+    {
+      "command": "~/.local/bin/subalchemy --status && GET /api/system/status",
+      "result": "{\"running\":true,\"pid\":97208,\"port\":7777,\"version\":\"0.1.9\",\"tray\":true,\"healthz\":true}; API 200 on 127.0.0.1:7777"
+    },
+    {
+      "command": "LAN tracer: 2 subtitle queries + pob SRT bytes via http://192.168.0.6:7777",
+      "result": "tt39181351:1:7 and tt15792808:2:10 both HTTP 200 with lang:\"pob\" row; SRT 200 application/x-subrip, 25552 B, 393 cues, sha256 88fbc22a... matches gate-proven S01E07 file"
     }
   ],
-  "evidenceFile": "evidence/release-0.1.9.json",
-  "limits": [
-    "CI on the tag not waited for (expected red per task rules; local gates are the ship gate).",
-    "Binaries built by the prior session of this hop at 00:45-00:46; this session proved them with sha256sum -c and update-manifest sha equality instead of rebuilding.",
-    "No demigod dispatch tool was available in this session; prometheus ran the sub-tasks directly."
-  ]
+  "gates": {
+    "typecheck": "exit 0",
+    "tests": "421 pass / 0 fail / 2692 expect / 25 files",
+    "verify": "5/5",
+    "anime-langs-0.1.9": "PASS",
+    "animetosho-title-first-0.1.9": "PASS",
+    "sha256sum -c": "5/5 OK",
+    "build": "5/5"
+  },
+  "evidence": "evidence/release-0.1.9.json",
+  "notes": "bilingual release notes: release/RELEASE_NOTES.md · changelog: CHANGELOG.md [0.1.9] · CI on the tag not waited for (expected red, per task). /api/system/status reports port 3737/baseUrl localhost:3737 while the server demonstrably serves :7777 — recorded raw in evidence, not interpreted."
 }
