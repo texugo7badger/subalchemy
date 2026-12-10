@@ -2,16 +2,22 @@
   "status": "published",
   "verdict": "PASS",
   "published": true,
-  "published_version": "0.1.8",
-  "tag": "v0.1.8",
-  "commit": "494621d15c58a29b6a680bdd93eb4fd66ecafc66",
-  "releaseUrl": "https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.8",
-  "publishedAt": "2026-12-10T01:08:12Z",
+  "published_version": "0.1.9",
+  "tag": "v0.1.9",
+  "commit": "11ae9ce09583482a406f73d9b12508f53dc9ffa6",
+  "tagObject": "9eec40c4cc3e69291a62015ca69b42ca780ced2d",
+  "releaseUrl": "https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.9",
+  "publishedAt": "2026-12-10T03:49:47Z",
   "assets": 10,
+  "passed": true,
   "commands": [
     {
-      "command": "gate: evidence/anime-e2e-0.1.8.json (read first)",
-      "result": "verdict PASS; 5/5 criteria (anime_subtitles, srt_validity, language_contract, language_switch, build_and_tests); failed: []"
+      "command": "gate: evidence/anime-langs-0.1.9.json (read first)",
+      "result": "verdict PASS; 8/8 criteria (psyren pob, aoashi pob, third anime pob, cross-episode guard, multilingual, srt validity, no duplicates, typecheck+tests); failed: []"
+    },
+    {
+      "command": "version bump: VERSION, package.json, src/config/constants.ts, release/stremio-submission.json, release/update-manifest.json, scripts/release.ts notes, CHANGELOG.md, RELEASE_NOTES.md",
+      "result": "all at 0.1.9; CHANGELOG [0.1.9] with title-first search, episode guard, variant dedupe (pt-BR, only proven claims)"
     },
     {
       "command": "bun run typecheck (tsc --noEmit)",
@@ -19,55 +25,53 @@
     },
     {
       "command": "bun test",
-      "result": "394 pass / 0 fail / 2620 expect / 23 files"
+      "result": "421 pass / 0 fail / 2692 expect / 25 files (4.83s)"
     },
     {
       "command": "bun run scripts/verify.ts",
-      "result": "5/5"
+      "result": "5/5 checks passed"
     },
     {
-      "command": "bun run tray:embed && bun run icons && bun run build:desktop",
-      "result": "5/5 targets built, Windows icon patched"
-    },
-    {
-      "command": "bun run release -- --skip-build && cp dist/checksums.txt release/checksums.txt",
-      "result": "release/update-manifest.json version 0.1.8, 5/5 sha256+bytes, releasedAt 2026-12-10T01:05:07.992Z; release/checksums.txt identical to dist/checksums.txt"
+      "command": "tray:embed && icons && build:desktop && release -- --skip-build",
+      "result": "5/5 targets built, Windows icon patched; update-manifest 0.1.9 with 5/5 sha256+bytes; release/checksums.txt copied from dist (byte-identical)"
     },
     {
       "command": "cd dist && sha256sum -c checksums.txt",
-      "result": "5/5 OK, exit 0"
+      "result": "5/5 OK"
     },
     {
-      "command": "git push origin main && git push origin v0.1.8 (no --force)",
-      "result": "HEAD == origin/main at 494621d15c58a29b6a680bdd93eb4fd66ecafc66; git ls-remote --tags origin v0.1.8 -> 30b2cd44b339903e11bdc6f9ca277351399d0aa0"
+      "command": "git push origin main && git push origin v0.1.9 (no --force)",
+      "result": "origin/main == 11ae9ce; remote refs/tags/v0.1.9 object 9eec40c peels to 11ae9ce"
     },
     {
-      "command": "gh release view v0.1.8 --json tagName,isDraft,assets,createdAt",
-      "result": "tag v0.1.8, draft false, 10 assets, publishedAt 2026-12-10T01:08:12Z"
+      "command": "gh release view v0.1.9",
+      "result": "tag v0.1.9, draft false, 10 assets, publishedAt 2026-12-10T03:49:47Z"
     },
     {
-      "command": "curl -sL .../releases/latest/download/update-manifest.json",
-      "result": "\"version\": \"0.1.8\"; linux-x64 sha256 133fb71eef849d5825a34344729d8c57961415bd6f7d9a931ec6aa22a744563f == local dist/subalchemy-linux-x64"
+      "command": "curl -sL .../releases/download/v0.1.9/checksums.txt + update-manifest.json",
+      "result": "remote checksums.txt byte-identical to local dist/checksums.txt; remote manifest version 0.1.9, linux-x64 sha 5186afad...b415 == local dist binary"
     },
     {
-      "command": "install: ~/.local/bin/subalchemy --stop; sh desktop/install.sh --autostart; --version; --background --tray; --status",
-      "result": "SubAlchemy 0.1.8; {\"running\":true,\"pid\":42063,\"port\":7777,\"version\":\"0.1.8\",\"tray\":true,\"healthz\":true}; /api/system/status: version 0.1.8, mode desktop, tray running true, autostart enabled"
+      "command": "install: --stop; sh desktop/install.sh --autostart; --version; --background --tray; --status; GET /api/system/status",
+      "result": "SubAlchemy 0.1.9; installed sha256 5186afad...b415 == release linux-x64 artifact; running pid 102189 on :7777, tray true, autostart enabled; system status version 0.1.9 mode desktop"
     },
     {
-      "command": "tracer (a) GET http://192.168.0.6:7777/<cfg>/subtitles/series/tt15792808%3A2%3A10.json",
-      "result": "HTTP 200 with 1 pob row (s_e856bac4e1b8bff287, lang:\"pob\") plus 1 eng row — anime gap closed on the LAN URL the TV uses"
+      "command": "tracer (a) GET http://192.168.0.6:7777/<cfg>/subtitles/series/tt39181351%3A1%3A7.json",
+      "result": "HTTP 200 (3.74s) with lang:\"pob\" row s_805d36ce6f1e081b2a plus eng/spa rows"
     },
     {
-      "command": "tracer (b) bun test tests/tray-i18n.test.ts",
-      "result": "10 pass / 0 fail / 54 expect() calls — labels 'Abrir SubAlchemy' / 'Iniciar com o PC' / 'Sair' asserted at src/runtime/tray.ts:379-380 seam"
+      "command": "tracer (b) GET http://192.168.0.6:7777/<cfg>/subtitles/series/tt15792808%3A2%3A10.json",
+      "result": "HTTP 200 (2.91s) with lang:\"pob\" row s_4238cb65730d35d609 plus eng/spa rows"
     },
     {
-      "command": "tracer (c) curl -c/-b jar /en/configure then /configure?lang=pt-BR",
-      "result": "step1 final=/en/configure redirects=0; step2 final=/configure?lang=pt-BR redirects=0; cookie sa_lang=pt-BR"
+      "command": "tracer (c) GET LAN srt/s_805d36ce6f1e081b2a.srt and srt/s_4238cb65730d35d609.srt",
+      "result": "both 200, Content-Type application/x-subrip; charset=utf-8, 25552 B/393 cues and 22767 B/346 cues, valid numbered SRT with accented Portuguese"
     }
   ],
   "honestLimits": [
     "CI on the tag is expected to fail (it failed on every previous tag) — not waited on, per task",
-    "pt-BR coverage depends on the source: a pob row appears only when a source has that title"
+    "pt-BR coverage depends on the source: a pob row appears only when a source has that title",
+    "GET /api/system/status reports port 3737 while --status and the actual listener are 7777",
+    "Served psyren SRT sha differs from the gate copy (same 25552-byte size and 393 cues): different attachment variant, same valid pt-BR S01E07 body"
   ]
 }
