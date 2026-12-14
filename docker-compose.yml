@@ -8,7 +8,7 @@ name: subalchemy
 
 services:
   subalchemy:
-    image: subalchemy:${SUBALCHEMY_TAG:-0.1.0}
+    image: subalchemy:${SUBALCHEMY_TAG:-0.1.11}
     build:
       context: .
       dockerfile: Dockerfile

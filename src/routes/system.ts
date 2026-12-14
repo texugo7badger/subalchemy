@@ -424,6 +424,16 @@ export function registerSystemRoutes(
   stremio?: { store: SubtitleStore },
 ): void {
   const { env, meta } = deps;
+  // Desktop-only diagnostics and controls (status internals, request log,
+  // selftest, autostart, updater, open-logs, shutdown) are never exposed on
+  // the public server/VPS lane. /healthz and /api/version stay as the public
+  // facts (SEC-04).
+  if (env.mode === 'server') {
+    app.all('/api/system/*', (c) =>
+      c.json({ error: 'not_found', message: 'Recurso não encontrado.' }, 404),
+    );
+    return;
+  }
   const log: RequestLog = deps.requestLog ?? defaultRequestLog;
   const resolver: SelfTestResolver =
     deps.selfTestResolver ??

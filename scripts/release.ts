@@ -175,9 +175,9 @@ function collectArtifacts(): { artifacts: Artifact[]; missing: string[] } {
 
 function writeUpdateManifest(version: string, artifacts: Artifact[], missing: string[]): string {
   const notes =
-    `v${version}: AnimeTosho searches title-first (episode guarded ` +
-    'client-side, variant rows deduplicated) so anime titles that used to ' +
-    'serve only English now return pt-BR ' +
+    `v${version}: security hardening (inbound Host/Origin guard, config GC, ` +
+    'trusted proxy, server-mode /api/system/* hidden), verified SHA-256 ' +
+    'downloads and desktop auto-update. ' +
     (missing.length > 0 ? `Pending binaries: ${missing.join(', ')}. ` : '') +
     'Bilingual notes: release/RELEASE_NOTES.md';
 

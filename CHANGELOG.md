@@ -24,6 +24,14 @@ Datas em formato ISO (AAAA-MM-DD). Estrutura inspirada em Keep a Changelog.
   evicção dos mais antigos por mtime no boot e periodicamente no save.
 - **`/.well-known/security.txt`** (espelho RFC 9116, contato
   `contato@7badger.com`) e link no rodapé da landing.
+- **Superfície pública mínima (SEC-04).** Em `mode=server` (Vercel/VPS),
+  todas as rotas desktop-only `/api/system/*` (status com RSS/uptime,
+  requests, selftest, update, autostart, open-logs, shutdown) respondem 404;
+  ficam apenas `/healthz`, `/api/version`, `/api/providers` e o addon.
+- **Template de produção corrigido (SEC-05/OPS-03).** `.env.production.example`
+  agora usa as variáveis reais (`PORT=10000`, `BASE_URL`, `ENCRYPTION_KEY=`,
+  `SA_*`, `CONFIG_*`) e documenta que o fallback desktop é `.master-key` 0600
+  (nunca texto claro). `docker-compose.yml` default `0.1.11`.
 - **Landing com verificação de checksum (SA-2).** Instruções de Windows,
   Linux e macOS baixam `checksums.txt` e verificam o SHA-256 antes de
   executar; o comando Docker deixou de apontar para uma imagem `:latest` não

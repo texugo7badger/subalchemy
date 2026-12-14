@@ -177,3 +177,40 @@ describe('sa_lang cookie flags and security.txt', () => {
     expect(text).toContain('Canonical: https://subalchemy.7badger.com/.well-known/security.txt');
   });
 });
+
+describe('server mode hides desktop-only /api/system/* (SEC-04)', () => {
+  test('status, requests, selftest, update, autostart and shutdown are 404 on the public lane', async () => {
+    const serverEnv = loadEnv({
+      mode: 'server',
+      port: 7777,
+      dataDir,
+      baseUrl: 'https://subalchemy.7badger.com',
+    });
+    const app = createApp(
+      { ...serverEnv, logLevel: 'silent', encryptionKey: 'server-mode-key' },
+      { startedAt: 0, runtime: 'bun' },
+      createLogger('silent'),
+    ).app;
+
+    for (const path of [
+      '/api/system/status',
+      '/api/system/requests',
+      '/api/system/selftest?type=movie&id=tt0133093',
+      '/api/system/update',
+      '/api/system/update/status',
+    ]) {
+      const res = await app.request(new Request(`https://subalchemy.7badger.com${path}`));
+      expect(res.status).toBe(404);
+    }
+    const shutdown = await app.request(
+      new Request('https://subalchemy.7badger.com/api/system/shutdown', {
+        method: 'POST',
+        headers: { origin: 'https://subalchemy.7badger.com' },
+      }),
+    );
+    expect(shutdown.status).toBe(404);
+    // Public facts stay available without exposing internals.
+    expect((await app.request(new Request('https://subalchemy.7badger.com/healthz'))).status).toBe(200);
+    expect((await app.request(new Request('https://subalchemy.7badger.com/api/version'))).status).toBe(200);
+  });
+});

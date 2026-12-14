@@ -71,7 +71,7 @@ is defence in depth, not the last line.
 | `/api/test-key?provider=…` | POST | none (rate-limited) | 30/min | key in JSON body only; fixed upstream host per provider; requires same-origin `Origin` |
 | `/api/config/save` | POST | `sa_uid` (created if absent) | 30/min | 16 KB cap; sanitized; returns `{ok:true}`; requires same-origin `Origin` |
 | `/api/config/restore` | GET | `sa_uid` | 30/min | returns config only to the matching cookie; foreign `Origin` rejected |
-| `/api/system/*` (POST) | POST | none (local trust boundary) | static 300/min | same-origin `Origin` required; loopback/LAN Host only |
+| `/api/system/*` | any | desktop only | — | **404 in `mode=server`** (Vercel/VPS): hides status internals, selftest, updater, autostart, open-logs, shutdown (SEC-04); locally same-origin `Origin` required |
 | `/.well-known/security.txt` | GET | none | static 300/min | RFC 9116 mirror (Contact `contato@7badger.com`) |
 
 Every request passes the **inbound guard** before rate limiting: Host must be
@@ -125,9 +125,14 @@ account system.
    key derived as `sha256(ENCRYPTION_KEY | .master-key)`. Rotating the master
    key invalidates existing configs (they decrypt to `null` and the user
    re-enters keys); rotate deliberately.
-5. `ENCRYPTION_KEY` is recommended on a VPS and must be supplied through the
-   platform's secret mechanism (Docker secret / environment injected at
-   runtime), never baked into the image.
+5. `ENCRYPTION_KEY` is **required on a public server** (VPS/Vercel) and must
+   be supplied through the platform's secret mechanism (Docker secret /
+   environment injected at runtime), never baked into the image; when absent
+   the store generates `DATA_DIR/.master-key` (0600 in 0700 dir) — safe at
+   rest on a persistent volume, but ephemeral `/tmp` on serverless means
+   configs can disappear on cold start. Vercel production has
+   `ENCRYPTION_KEY` set (`[MEASURED]` env list), and
+   `.env.production.example` now carries the key placeholder.
 6. `DATA_DIR/configs/` and `.master-key` are mode 0600 inside a 0700
    directory. Backups inherit the same sensitivity.
 

@@ -1,6 +1,6 @@
 {
-  "version": "0.1.9",
-  "releasedAt": "2026-12-10T03:46:08.091Z",
+  "version": "0.1.11",
+  "releasedAt": "2026-12-14T21:17:01.625Z",
   "channel": "stable",
   "addonId": "org.subalchemy.addon",
   "manifestUrl": "https://subalchemy.7badger.com/manifest.json",
@@ -9,48 +9,41 @@
       "os": "linux",
       "arch": "x64",
       "file": "subalchemy-linux-x64",
-      "sha256": "5186afad19e3fb744d4517fcccc75f655e1a189fd07802f7970f3f28b907b415",
-      "bytes": 125565104
+      "sha256": "ba028d03faac10f41ee964beb20886f87e9b49fb44cb087dc10f7259bc771d82",
+      "bytes": 126187696
     },
     {
       "os": "linux",
       "arch": "arm64",
       "file": "subalchemy-linux-arm64",
-      "sha256": "c749da4e5ba59bc35a7d273269c62095c23e4712021aa19f3e55d43d07f039c4",
-      "bytes": 125619192
+      "sha256": "beefd0d7eeac9296dc9f8129014f6479150fe4c49e47c8c9b8ed8eb8e6733e44",
+      "bytes": 126274552
     },
     {
       "os": "darwin",
       "arch": "x64",
       "file": "subalchemy-darwin-x64",
-      "sha256": "a7b0b86bff16f1f7f1694599ed1c2e95c0bb61ad03fd77f0136ec2f055911521",
-      "bytes": 114602288
+      "sha256": "1ae5249fc1650005b917e74448aff39a2745bb7ecbdab969b447828684e3e5ec",
+      "bytes": 115224880
     },
     {
       "os": "darwin",
       "arch": "arm64",
       "file": "subalchemy-darwin-arm64",
-      "sha256": "2eff674eeb61011bb89be51e22d5c2d6853b8f27967cd81d6eb2d6259110ce54",
-      "bytes": 105639042
+      "sha256": "3627d8d0730e58cab0e40496cd6424ba53aed0a3a74a99524a0a123379aa3c07",
+      "bytes": 106266498
     },
     {
       "os": "windows",
       "arch": "x64",
       "file": "subalchemy-windows-x64.exe",
-      "sha256": "b5ded0f2a7872843cac1c4c54e03ececc22fc87e5b8a171a95311e7f34b0248d",
-      "bytes": 131726336
+      "sha256": "8548c7242cb5c8f914e31e5ebfdf0310fa57226c7d9df5b3f2f256b50679ac0c",
+      "bytes": 132350464
     }
   ],
   "docker": {
     "image": "ghcr.io/texugo7badger/subalchemy",
-    "tag": "v0.1.9"
+    "tag": "v0.1.11"
   },
-  "notes": "v0.1.9: AnimeTosho searches title-first (episode guarded client-side, variant rows deduplicated) so anime titles that used to serve only English now return pt-BR Bilingual notes: release/RELEASE_NOTES.md",
-  "previous": {
-    "version": "0.1.8",
-    "tag": "v0.1.8",
-    "publishedAt": "2026-12-10T01:08:12Z",
-    "releaseUrl": "https://github.com/texugo7badger/subalchemy/releases/tag/v0.1.8",
-    "note": "record kept for the ship-0.1.8 hop; full 0.1.8 manifest is release/update-manifest.json at commit 494621d"
-  }
+  "notes": "v0.1.11: security hardening (inbound Host/Origin guard, config GC, trusted proxy, server-mode /api/system/* hidden), verified SHA-256 downloads and desktop auto-update. Bilingual notes: release/RELEASE_NOTES.md"
 }
