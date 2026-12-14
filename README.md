@@ -38,7 +38,7 @@ Portuguese versions: [landing](docs/screenshots/landing-pt-BR.png) · [configure
 - **TV-safe delivery:** `/srt/:id.srt` with CORS, `application/x-subrip; charset=utf-8`, `nosniff`, `Content-Disposition`, immutable cache, ETag/304, gzip and **Range 206**.
 - **Runs in the background with a tray icon:** one executable, no service, no daemon — start it hidden (`--background --tray`), close every window, and the TV keeps working; `subalchemy --stop` ends it cleanly. `--local-only` keeps it on loopback; the default binds the LAN so the TV works out of the box.
 - **Bilingual UI:** pt-BR and English, with QR/copy install link, language priority chips, key test buttons, encrypted config and cookie-based restore.
-- **VPS-ready:** multi-stage Docker, Caddy TLS, systemd unit, healthcheck, non-root runtime, persistent `/data`.
+- **VPS-ready:** multi-stage Docker, shared Traefik TLS, systemd unit, healthcheck, non-root runtime, persistent `/data`.
 - **Security:** SSRF guard (private/loopback/metadata blocked), rate limiting, strict CSP on the UI, secrets redacted from logs and encrypted at rest.
 
 ## Quick start
@@ -185,7 +185,7 @@ docker compose up -d --build
 curl -fsS https://subalchemy.7badger.com/healthz
 ```
 
-Caddy handles TLS; the container runs non-root with a `/data` volume and a `healthcheck`. WARP is **not** required — use the official OpenSubtitles key for datacenter IPs, and `OS_PROXY_URL` only if you need a proxy. Full runbook: [`docs/DEPLOY.md`](docs/DEPLOY.md) · [`docs/UPDATE.md`](docs/UPDATE.md).
+The shared Traefik handles TLS on the `edge` network; the container runs non-root with a `/data` volume and a `healthcheck`. WARP is **not** required — use the official OpenSubtitles key for datacenter IPs, and `OS_PROXY_URL` only if you need a proxy. Full runbook: [`docs/DEPLOY.md`](docs/DEPLOY.md) · [`docs/UPDATE.md`](docs/UPDATE.md).
 
 **Keyless by default.** A server install with no provider keys still serves subtitles: the public OpenSubtitles **legacy index is enabled by default** (`OS_ALLOW_LEGACY=1`), in desktop and server mode alike. Set `OS_ALLOW_LEGACY=0` to disable it. The other four providers are off without configuration — SubDL, SubSource and Wyzie need API keys, and AnimeTosho is opt-in via `ANIMETOSHO_ENABLE`. pt-BR coverage depends on what the legacy index holds for each title; titles with no upstream pt-BR file fall back to English.
 
@@ -218,7 +218,7 @@ src/
   ui/             bilingual pt-BR/en landing + configure, tokens, i18n
   runtime/        desktop LAN, browser opener, single instance
 public/assets/    logo.svg, favicon, CSS, JS, Space Grotesk woff2
-deploy/           Dockerfile, compose, Caddyfile, systemd, update-vps.sh
+deploy/           Dockerfile, compose, Traefik labels, systemd, update-vps.sh
 release/          submission.json, update-manifest.json, checksums, notes
 tests/            converters, matching, routes, security, i18n, fixtures
 ```
@@ -240,7 +240,7 @@ Request flow: Stremio → manifest → subtitles → providers (parallel) → co
 ## Documentation
 
 - [`docs/INSTALL.md`](docs/INSTALL.md) — Windows, macOS, Linux, LAN/TV and firewall notes.
-- [`docs/DEPLOY.md`](docs/DEPLOY.md) — VPS, Docker, Caddy, systemd, backups.
+- [`docs/DEPLOY.md`](docs/DEPLOY.md) — VPS, Docker, Traefik, systemd, backups.
 - [`docs/UPDATE.md`](docs/UPDATE.md) — release and Stremio submission runbook.
 - [`docs/PROVIDERS.md`](docs/PROVIDERS.md) — provider auth, limits, fallback.
 - [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) — module map and failure modes.

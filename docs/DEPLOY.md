@@ -1,6 +1,6 @@
 # SubAlchemy — Deploy na VPS
 
-Guia de produção do SubAlchemy v0.1.0 (Docker + Caddy + systemd). Cobre
+Guia de produção do SubAlchemy v0.1.10 (Docker + Traefik compartilhado + systemd). Cobre
 pré-requisitos, DNS/TLS, firewall, deploy, verificação, backup, rollback e o
 sidecar WARP opcional. Comandos rodam na VPS (Linux) salvo indicação.
 
@@ -35,22 +35,25 @@ subalchemy.7badger.com  →  A  →  <IP-da-VPS>
 O `BASE_URL` do `.env.production` deve bater exatamente com esse domínio
 (sem barra no final) — é ele que o Stremio usa para instalar o addon.
 
-## 3. TLS e proxy reverso (Caddy)
+## 3. TLS e proxy reverso (Traefik compartilhado)
 
-Duas opções; ambas usam `deploy/Caddyfile`:
+O SubAlchemy **não publica porta no host** e não roda Caddy. O TLS e o
+roteamento são do Traefik compartilhado na rede externa `edge` (o mesmo do
+`7badger.com`). O serviço declara os labels `traefik.http.routers.subalchemy`
+para `Host(\`subalchemy.7badger.com\`)`, `websecure`, `letsencrypt` e os
+middlewares `subalchemy-sec` (HSTS, CSP, nosniff, frame-deny, permissions),
+`subalchemy-compress` e `subalchemy-ratelimit`.
 
-1. **Caddy no host** (recomendado): instale o Caddy, copie o Caddyfile para
-   `/etc/caddy/Caddyfile`, troque o upstream
-   `reverse_proxy subalchemy:10000` por `reverse_proxy 127.0.0.1:10000` e
-   o endereço do site pelo seu domínio. `sudo systemctl reload caddy`.
-   O Caddy obtém e renova o certificado Let's Encrypt sozinho.
-2. **Caddy em container**: `docker compose --profile caddy up -d` — o
-   `deploy/Caddyfile` já usa o upstream `subalchemy:10000` e o perfil
-   publica 80/443.
+Pré-requisitos:
 
-Em ambos os casos o TLS é automático; HSTS e demais headers de segurança
-estão no próprio Caddyfile. Os headers exigidos por Tizen/Android TV são
-definidos pela aplicação (`src/security/headers.ts`) e não são sobrescritos.
+- Traefik com entrypoints `web`/`websecure` e certresolver `letsencrypt`;
+- rede externa `edge` (`docker network create edge` uma única vez);
+- DNS `subalchemy.7badger.com` apontando para a VPS, atrás do Cloudflare
+  (proxy ligado, SSL/TLS **Full (strict)**);
+- `BASE_URL=https://subalchemy.7badger.com` no `.env.production`.
+
+Os headers exigidos por Tizen/Android TV continuam definidos pela aplicação
+(`src/security/headers.ts`); o Traefik adiciona a camada de borda.
 
 ## 4. Firewall — só 80/443 (e SSH)
 
@@ -63,9 +66,9 @@ sudo ufw enable
 sudo ufw status verbose
 ```
 
-A porta **10000 fica publicada pelo compose**, mas o `deny incoming` padrão
-a bloqueia da internet — ela é acessível apenas em localhost (health checks,
-Caddy host-level). Nunca libere 10000 para o mundo.
+A porta **10000 não é publicada**. Só o Traefik fala com o container pela
+rede `edge`; health checks externos passam por
+`https://subalchemy.7badger.com/healthz`. Nunca publique 10000.
 
 ## 5. Deploy
 
@@ -195,7 +198,7 @@ systemctl status subalchemy --no-pager
 
 A unit roda como `subalchemy`, `ProtectSystem=strict` com apenas
 `ReadWritePaths=/var/lib/subalchemy`, `NoNewPrivileges` e sem capabilities.
-`HOST=127.0.0.1` + Caddy no mesmo host = mesmo modelo de firewall da seção 4.
+`HOST=0.0.0.0` no container + Traefik na rede `edge` = mesmo modelo de borda da seção 3.
 
 ## 11. Solução rápida
 
@@ -203,7 +206,7 @@ A unit roda como `subalchemy`, `ProtectSystem=strict` com apenas
 | --- | --- |
 | container `unhealthy` | `docker compose logs --tail 100 subalchemy`; confira `.env.production` (`ENCRYPTION_KEY`, `BASE_URL`) |
 | deploy aborta no gate | os logs do updater mostram o caminho; `./deploy/update-vps.sh --rollback` |
-| Stremio não acha o addon | `BASE_URL` ≠ domínio real, DNS errado, ou Caddy sem upstream 10000 |
+| Stremio não acha o addon | `BASE_URL` ≠ domínio real, DNS errado, ou Traefik sem router/upstream 10000 |
 | legenda vem vazia da VPS | falta `OS_API_KEY`; veja §9 (WARP) |
 | 429/403 da OpenSubtitles | IP de datacenter limitado → chave + `OS_PROXY_URL` (§9) |
 | permissão negada em `./data` | `sudo chown -R 10001:10001 data` |

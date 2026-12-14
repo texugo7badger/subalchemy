@@ -1,5 +1,7 @@
 # Origem pública fora do ar — HTTP 522 em `subalchemy.7badger.com`
 
+> **v0.1.10:** o proxy reverso passou a ser o **Traefik compartilhado** (rede `edge`); as referências a Caddy abaixo são históricas do diagnóstico de 2026-12-09.
+
 > Diagnóstico Prometheus · janela de medição **2026-12-09T05:37:23Z → 05:38:22Z**
 > Escopo: apenas leitura a partir desta máquina. Nenhum SSH, nenhum container
 > iniciado/parado, nenhuma configuração de Caddy/Cloudflare/segredos alterada.

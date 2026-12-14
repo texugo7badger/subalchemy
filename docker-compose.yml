@@ -22,10 +22,8 @@ services:
       PORT: "10000"
       HOST: 0.0.0.0
       DATA_DIR: /data
-    ports:
-      # Published for health checks and host-level Caddy. Keep it blocked
-      # from the internet with your firewall (80/443 only) — see DEPLOY.md.
-      - "10000:10000"
+      # The public origin must be the one Traefik/Cloudflare serve.
+      # Set BASE_URL=https://subalchemy.7badger.com in .env.production.
     volumes:
       - ./data:/data
     healthcheck:
@@ -44,24 +42,54 @@ services:
       - /tmp
     security_opt:
       - no-new-privileges:true
+    cap_drop:
+      - ALL
+    pids_limit: 256
+    mem_limit: 512m
+    cpus: 1.0
+    init: true
+    networks:
+      - edge
 
-  # Optional TLS reverse proxy. Enable with: --profile caddy
-  # Works out of the box with deploy/Caddyfile (upstream "subalchemy:10000").
-  caddy:
-    profiles: ["caddy"]
-    image: caddy:2-alpine
-    container_name: subalchemy-caddy
-    restart: unless-stopped
-    ports:
-      - "80:80"
-      - "443:443"
-    volumes:
-      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    depends_on:
-      subalchemy:
-        condition: service_healthy
+    labels:
+      traefik.enable: "true"
+      traefik.docker.network: "edge"
+
+      traefik.http.services.subalchemy.loadbalancer.server.port: "10000"
+      traefik.http.routers.subalchemy.rule: 'Host(`subalchemy.7badger.com`)'
+      traefik.http.routers.subalchemy.entrypoints: "websecure"
+      traefik.http.routers.subalchemy.tls.certresolver: "letsencrypt"
+      traefik.http.routers.subalchemy.priority: "100"
+      traefik.http.routers.subalchemy.service: "subalchemy"
+      traefik.http.routers.subalchemy.middlewares: "subalchemy-sec,subalchemy-compress,subalchemy-ratelimit"
+
+      traefik.http.routers.subalchemy-http.rule: 'Host(`subalchemy.7badger.com`)'
+      traefik.http.routers.subalchemy-http.entrypoints: "web"
+      traefik.http.routers.subalchemy-http.priority: "90"
+      traefik.http.routers.subalchemy-http.service: "subalchemy"
+      traefik.http.routers.subalchemy-http.middlewares: "subalchemy-https"
+      traefik.http.middlewares.subalchemy-https.redirectscheme.scheme: "https"
+      traefik.http.middlewares.subalchemy-https.redirectscheme.permanent: "true"
+
+      traefik.http.middlewares.subalchemy-sec.headers.stsSeconds: "31536000"
+      traefik.http.middlewares.subalchemy-sec.headers.stsIncludeSubdomains: "true"
+      traefik.http.middlewares.subalchemy-sec.headers.forceSTSHeader: "true"
+      traefik.http.middlewares.subalchemy-sec.headers.contentTypeNosniff: "true"
+      traefik.http.middlewares.subalchemy-sec.headers.customFrameOptionsValue: "DENY"
+      traefik.http.middlewares.subalchemy-sec.headers.referrerPolicy: "no-referrer"
+      # The addon UI is self-hosted (assets under /assets). External links are
+      # navigations, not subresources; the server-side providers are unaffected.
+      traefik.http.middlewares.subalchemy-sec.headers.customResponseHeaders.Content-Security-Policy: "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; connect-src 'self'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'; object-src 'none'"
+      traefik.http.middlewares.subalchemy-sec.headers.customResponseHeaders.Permissions-Policy: "camera=(), microphone=(), geolocation=(), payment=(), usb=(), serial=(), hid=(), bluetooth=()"
+      traefik.http.middlewares.subalchemy-sec.headers.customResponseHeaders.Cross-Origin-Opener-Policy: "same-origin"
+      traefik.http.middlewares.subalchemy-sec.headers.customResponseHeaders.Cross-Origin-Resource-Policy: "same-origin"
+      traefik.http.middlewares.subalchemy-sec.headers.customResponseHeaders.X-Permitted-Cross-Domain-Policies: "none"
+
+      traefik.http.middlewares.subalchemy-compress.compress: "true"
+      traefik.http.middlewares.subalchemy-ratelimit.ratelimit.average: "120"
+      traefik.http.middlewares.subalchemy-ratelimit.ratelimit.burst: "60"
+
+  # TLS is owned by the shared Traefik (labels above); no Caddy on 80/443.
 
   # Optional Cloudflare WARP egress sidecar — NOT enabled by default.
   # Enable with: --profile warp  (requires WARP_IMAGE in .env.production)
@@ -75,9 +103,11 @@ services:
       - NET_ADMIN # WARP needs to create its tunnel interface
     devices:
       - /dev/net/tun:/dev/net/tun
+    networks:
+      - edge
     # Point SubAlchemy at it via OS_PROXY_URL=http://subalchemy-warp:<port>
     # in .env.production — the proxy port is image-specific.
 
-volumes:
-  caddy_data:
-  caddy_config:
+networks:
+  edge:
+    external: true
