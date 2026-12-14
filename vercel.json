@@ -1,5 +1,10 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "bunVersion": "1.x",
-  "buildCommand": "bun install"
+  "buildCommand": "bun install",
+  "functions": {
+    "server.ts": {
+      "includeFiles": "node_modules/{hono,fflate,subsrt-ts}/**"
+    }
+  }
 }

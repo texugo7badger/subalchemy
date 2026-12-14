@@ -1,19 +1,22 @@
 # SubAlchemy — Deploy na VPS
 
 > **Produção atual (2026-12-14): Vercel + Bun.** A lane pública não usa mais a
-> VPS. O deploy é feito a partir do repo com:
+> VPS. O deploy é feito pelo Git (push em `main`) ou localmente com:
 >
 > ```bash
 > vercel build --prod
-> bun run scripts/vercel-postbuild.ts   # copia hono/fflate/subsrt-ts e prova o boot isolado
 > vercel deploy --prebuilt --prod
 > ```
 >
-> O `scripts/vercel-postbuild.ts` existe porque o preset Bun/Hono deixa alguns
-> imports npm externos e o tracer da Vercel não os envia todos; sem ele a função
-> morre com `ResolveMessage: Cannot find package 'hono'` antes de servir. O guia
-> VPS/Traefik abaixo fica como lane histórica/alternativa (desktop e servidor
-> próprio), não como origem do domínio público.
+> O preset Bun/Hono deixa `hono`, `fflate` e `subsrt-ts` como imports externos;
+> o `vercel.json` declara `functions["server.ts"].includeFiles` para esses três
+> pacotes, e o tracer os envia para a função em qualquer build (inclusive o
+> automático do Git). Sem isso a função morre com
+> `ResolveMessage: Cannot find package 'hono'` antes de servir.
+> `scripts/vercel-postbuild.ts` continua como auditoria opcional de boot
+> isolado, mas não é mais obrigatório no deploy. O guia VPS/Traefik abaixo fica
+> como lane histórica/alternativa (desktop e servidor próprio), não como origem
+> do domínio público.
 
 Guia de produção do SubAlchemy v0.1.10 (Docker + Traefik compartilhado + systemd). Cobre
 pré-requisitos, DNS/TLS, firewall, deploy, verificação, backup, rollback e o
