@@ -33,10 +33,7 @@ const env = loadEnv({
 
 const { app } = createApp(env, { startedAt: Date.now(), runtime: 'bun' });
 
-Bun.serve({
-  fetch: app.fetch,
-  error: (error) => {
-    console.error('serve_error', error instanceof Error ? error.message : String(error));
-    return Response.json({ error: 'internal_error' }, { status: 500 });
-  },
-});
+// Vercel's Hono preset wraps the default export. No Bun.serve() here: the
+// serverless runtime owns the listener, and a long-lived server is neither
+// needed nor supported in the function wrapper.
+export default app;
