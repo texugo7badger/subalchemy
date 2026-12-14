@@ -13,7 +13,7 @@
  */
 
 import { createCipheriv, createDecipheriv, createHash, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, statSync, unlinkSync } from 'node:fs';
 import { join } from 'node:path';
 import { sanitizeConfig } from '../config/configCodec';
 import type { UserConfig } from '../types';
@@ -30,6 +30,10 @@ const IV_BYTES = 12;
 const TAG_BYTES = 16;
 const SAVE_DEBOUNCE_MS = 250;
 const MASTER_FILE = '.master-key';
+/** SA-3 bounds: configs expire after 90 days and the store keeps at most 2000 files. */
+const DEFAULT_TTL_MS = 90 * 24 * 60 * 60 * 1000;
+const DEFAULT_MAX_CONFIGS = 2000;
+const PRUNE_INTERVAL_MS = 60_000;
 
 interface Envelope {
   v: 1;
@@ -72,6 +76,11 @@ export interface UserConfigStoreOptions {
   /** ENCRYPTION_KEY from env; when absent a local master key is generated. */
   readonly encryptionKey?: string;
   readonly debounceMs?: number;
+  /** Max age of a config file before GC removes it (default 90 days). */
+  readonly ttlMs?: number;
+  /** Max number of config files kept; oldest by mtime are evicted first. */
+  readonly maxConfigs?: number;
+  readonly now?: () => number;
 }
 
 export class UserConfigStore {
@@ -81,6 +90,10 @@ export class UserConfigStore {
   private readonly key: Buffer;
   private readonly cache = new Map<string, UserConfig | null>();
   private readonly writer: DebouncedWriter;
+  private readonly ttlMs: number;
+  private readonly maxConfigs: number;
+  private readonly now: () => number;
+  private lastPrune = 0;
 
   constructor(options: UserConfigStoreOptions) {
     this.dataDir = options.dataDir;
@@ -92,6 +105,64 @@ export class UserConfigStore {
     this.keySource = master.source;
     this.key = createHash('sha256').update(master.secret, 'utf8').digest();
     this.writer = createDebouncer(options.debounceMs ?? SAVE_DEBOUNCE_MS);
+    this.ttlMs = options.ttlMs ?? DEFAULT_TTL_MS;
+    this.maxConfigs = options.maxConfigs ?? DEFAULT_MAX_CONFIGS;
+    this.now = options.now ?? Date.now;
+    this.prune(true);
+  }
+
+  /** Remove expired configs and enforce the total-file cap (oldest mtime first). */
+  prune(force = false): { removed: number; remaining: number } {
+    const now = this.now();
+    if (!force && now - this.lastPrune < PRUNE_INTERVAL_MS) {
+      return { removed: 0, remaining: -1 };
+    }
+    this.lastPrune = now;
+
+    let entries: { file: string; mtimeMs: number }[] = [];
+    try {
+      for (const file of readdirSync(this.configDir)) {
+        if (!file.endsWith('.json') || file.startsWith('.')) continue;
+        try {
+          entries.push({ file, mtimeMs: statSync(join(this.configDir, file)).mtimeMs });
+        } catch {
+          // File raced away between readdir and stat.
+        }
+      }
+    } catch {
+      return { removed: 0, remaining: 0 };
+    }
+
+    const uidByFile = new Map<string, string>();
+    for (const uid of this.cache.keys()) uidByFile.set(configFileName(uid), uid);
+    let removed = 0;
+    const drop = (file: string): void => {
+      try {
+        unlinkSync(join(this.configDir, file));
+        removed++;
+        const uid = uidByFile.get(file);
+        if (uid) this.cache.delete(uid);
+      } catch {
+        // Already gone or not removable; the next sweep retries.
+      }
+    };
+
+    entries = entries.filter((entry) => {
+      if (now - entry.mtimeMs > this.ttlMs) {
+        drop(entry.file);
+        return false;
+      }
+      return true;
+    });
+
+    if (entries.length > this.maxConfigs) {
+      entries.sort((a, b) => a.mtimeMs - b.mtimeMs);
+      const overflow = entries.length - this.maxConfigs;
+      for (const entry of entries.slice(0, overflow)) drop(entry.file);
+      entries = entries.slice(overflow);
+    }
+
+    return { removed, remaining: entries.length };
   }
 
   pathFor(uid: string): string {
@@ -117,6 +188,7 @@ export class UserConfigStore {
 
     this.cache.set(uid, clean);
     this.writer.schedule(uid, () => this.writeToDisk(uid));
+    this.prune();
     return clean;
   }
 

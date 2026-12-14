@@ -1,8 +1,8 @@
-# SubAlchemy — Security Model (v0.1.0)
+# SubAlchemy — Security Model (v0.1.11)
 
-Scope: the HTTP server that runs on a user's PC (LAN mode) and on a VPS
-(Docker), the `/api/*` surface, per-cookie config persistence, provider key
-handling, and every outbound subtitle download.
+Scope: the HTTP server that runs on a user's PC (LAN mode), the Vercel public
+lane and a self-hosted VPS (Docker), the `/api/*` surface, per-cookie config
+persistence, provider key handling, and every outbound subtitle download.
 
 ## 1. Assets and data flow
 
@@ -43,7 +43,8 @@ provider candidate URL -> convertToSrt -> ssrf.safeFetch
 | Tampering | Config file modified on disk | Wrong provider / key substitution | AES-256-GCM auth tag; tampered file → `null` (unconfigured) | Attacker with write access + master key can re-encrypt |
 | Repudiation | No audit trail of config changes | Forensics gap | structured `config saved` event (counts only, no keys) | single-user local app; no external SIEM |
 | Information disclosure | **Config/key leakage via logs, HTML, health, errors** | Key exfiltration | keys never in query strings; logger redacts strings + secret keys; health rows contain no URLs; restore is JSON-only and cookie-bound; `Cache-Control: no-store` | provider error text is only logged redacted; upstream bodies are never returned |
-| Denial of service | Flood of `/subtitles` or `/api/test-key`; huge downloads | PC/VPS exhaustion | token buckets 90/300/30 per IP per minute, 429 + Retry-After; 16 KB body cap; 25 MB download cap; 15 s timeout; bounded provider fan-out | in-memory per process; spoofable XFF without a trusted proxy; multi-replica needs shared limiter |
+| Denial of service | Flood of `/subtitles` or `/api/test-key`; huge downloads; config-store disk fill | PC/VPS exhaustion | token buckets 90/300/30 per IP per minute, 429 + Retry-After; 16 KB body cap; 25 MB download cap; 15 s timeout; bounded provider fan-out; config store TTL 90d + cap 2000 files (LRU by mtime) | in-memory per process; multi-replica needs shared limiter; per-IP churn bounded by the 30/min limiter + global cap, not by a persisted per-IP quota |
+| Spoofing (inbound) | Drive-by/DNS-rebinding page reaches `127.0.0.1:7777` or the LAN IP; foreign Origin calls `/api/*` | Key-validation oracle, free proxy, config mutation | Host allowlist → 421; foreign `Origin` on `/api/*` → 403; state-changing `/api/*` requires same-origin `Origin`; `Sec-Fetch-Site: cross-site` → 403; CORS `*` only on `/manifest.json`, `/subtitles/*`, `/srt/*`; escape `SA_HOST_GUARD=0` | `SA_HOST_GUARD=0` disables it for debugging; non-browser clients with no Origin can still GET public read-only routes (no state change) |
 | Elevation of privilege | **SSRF** from a provider-supplied URL | Reach LAN router, cloud metadata, internal services | `http/https` only; resolve and block loopback/RFC1918/CGNAT/link-local/multicast/ULA/metadata + IPv4-mapped/NAT64/6to4; re-validate 5 redirects | DNS rebinding TOCTOU (see §3) |
 | Spoofing (network) | **DNS rebinding** | Bypass private-IP check between resolve and connect | reject mixed DNS answers, numeric/hex host deobfuscation, short 15 s window | not fully solvable in userspace; egress firewall is the real control |
 | Info disclosure | **Key exfiltration through the key probe** | Attacker uses server as oracle / sees key | key arrives only in POST body; provider host is fixed by code; response contains status only; no body echo | outbound provider sees the key by design |
@@ -67,16 +68,43 @@ is defence in depth, not the last line.
 | `/healthz` | GET | none | static 300/min | `ok`, version, uptime, mode — no secrets |
 | `/api/version` | GET | none | static 300/min | name, version, addonId, runtime |
 | `/api/providers` | GET | none | static 300/min | enabled/ok only; no keys, no URLs |
-| `/api/test-key?provider=…` | POST | none (rate-limited) | 30/min | key in JSON body only; fixed upstream host per provider |
-| `/api/config/save` | POST | `sa_uid` (created if absent) | 30/min | 16 KB cap; sanitized; returns `{ok:true}` |
-| `/api/config/restore` | GET | `sa_uid` | 30/min | returns config only to the matching cookie |
+| `/api/test-key?provider=…` | POST | none (rate-limited) | 30/min | key in JSON body only; fixed upstream host per provider; requires same-origin `Origin` |
+| `/api/config/save` | POST | `sa_uid` (created if absent) | 30/min | 16 KB cap; sanitized; returns `{ok:true}`; requires same-origin `Origin` |
+| `/api/config/restore` | GET | `sa_uid` | 30/min | returns config only to the matching cookie; foreign `Origin` rejected |
+| `/api/system/*` (POST) | POST | none (local trust boundary) | static 300/min | same-origin `Origin` required; loopback/LAN Host only |
+| `/.well-known/security.txt` | GET | none | static 300/min | RFC 9116 mirror (Contact `contato@7badger.com`) |
 
-Cookie: `sa_uid`; `HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`, plus
-`Secure` when the request is HTTPS (direct or `X-Forwarded-Proto: https`).
-It is always server-generated (32 random bytes, base64url); an invalid or
-missing value is replaced, and the on-disk file is `sha256(sa_uid).json`.
-The cookie is origin-scoped and HttpOnly, so another site cannot set it for
-this origin; there is no cross-site POST path that carries it (SameSite=Lax).
+Every request passes the **inbound guard** before rate limiting: Host must be
+in `{localhost, *.localhost, loopback/RFC1918/link-local/CGNAT literals,
+BASE_URL host, SA_ALLOWED_HOSTS, Vercel deployment hosts}` (desktop also
+accepts this machine's hostname and `*.local`), else **421**. On `/api/*`, an
+`Origin` header must match the request Host (foreign → **403**); state-changing
+methods without `Origin` are **403**; `Sec-Fetch-Site: cross-site` is **403**.
+`SA_HOST_GUARD=0` is the explicit debug escape hatch; native Stremio clients
+never call `/api/*`, so the TV flow is unaffected.
+
+Cookies:
+- `sa_uid`: `HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`, plus `Secure`
+  on HTTPS (direct or trusted `X-Forwarded-Proto: https`). Always
+  server-generated (32 random bytes, base64url); invalid/missing is replaced;
+  on-disk file is `sha256(sa_uid).json`.
+- `sa_lang`: `HttpOnly; SameSite=Lax; Path=/; Max-Age=31536000`, plus `Secure`
+  on HTTPS; set only by the locale routes (`?lang=`, `/en`).
+- Both are host-only (no `Domain` attribute) — portfolio rule: never
+  `Domain=7badger.com`, because SameSite does not isolate subdomains.
+
+Trusted proxy (`SA_TRUST_PROXY=1` or Vercel `VERCEL=1`): `X-Forwarded-For/
+Proto/Host/Port` are read only when the deployment edge sets them; on direct
+desktop/LAN access those headers are ignored and the rate limiter /
+diagnostics use the socket address (or `unknown`). A self-hosted VPS must set
+`SA_TRUST_PROXY=1` only when the container port is unpublished and Traefik
+overwrites the forwarded headers.
+
+Config store bounds (SA-3): files expire after `CONFIG_TTL_DAYS` (default 90)
+and the directory keeps at most `CONFIG_MAX_FILES` (default 2000), evicting
+the oldest by mtime on boot and periodically on save. Decompression limits:
+ZIP ≤200 entries, ≤64 MB uncompressed total/per entry, compression ratio
+≤100:1 (`ZipBombError`); XZ hard cap 64 MB output.
 
 Offline brute force of a uid is infeasible (256 bits), but the cookie is a
 bearer credential: anyone with the browser profile or a cookie dump can read
@@ -116,14 +144,36 @@ account system.
   authentication in v0.1.0; the cookie is an identity, not a login.
 - Close the app when not in use; it is a foreground process by design.
 
-### VPS / Docker
+### Vercel public lane (2026-12-14)
+
+- `VERCEL=1` sets trusted-proxy mode automatically; `BASE_URL` plus
+  `VERCEL_URL`/`VERCEL_BRANCH_URL`/`VERCEL_PROJECT_PRODUCTION_URL` are in the
+  Host allowlist. Functions run on Vercel's edge; the container/VPS egress
+  guidance below applies only to self-hosted mode.
+- Live headers measured 2026-12-14: strict CSP on HTML, HSTS
+  `max-age=31536000; includeSubDomains`, `X-Frame-Options: DENY`, `nosniff`,
+  `Referrer-Policy: no-referrer`, `Permissions-Policy`; `/healthz` 200;
+  `/.well-known/security.txt` 404 before v0.1.11 deploy (route added).
+
+### VPS / Docker (self-hosted)
 
 - Terminate TLS at Caddy/Traefik with a valid certificate; redirect HTTP→HTTPS.
   HSTS is emitted only when the request is HTTPS.
 - Publish only 80/443. The container's Bun port stays on the private network.
+  Set `SA_TRUST_PROXY=1` only in this topology.
 - Firewall egress: deny RFC1918, loopback, link-local, multicast and
   `169.254.169.254`; allow 443 to provider hosts. This is the control that
-  closes the DNS-rebinding residual risk.
+  closes the DNS-rebinding residual risk. Runbook + probe (must print
+  `BLOCKED`):
+  ```bash
+  # host: default-deny egress to private/metadata ranges, allow 443 to providers
+  sudo iptables -A OUTPUT -m owner --uid-owner 10001 -d 10.0.0.0/8 -j REJECT
+  sudo iptables -A OUTPUT -m owner --uid-owner 10001 -d 172.16.0.0/12 -j REJECT
+  sudo iptables -A OUTPUT -m owner --uid-owner 10001 -d 192.168.0.0/16 -j REJECT
+  sudo iptables -A OUTPUT -m owner --uid-owner 10001 -d 169.254.0.0/16 -j REJECT
+  sudo iptables -A OUTPUT -m owner --uid-owner 10001 -d 127.0.0.0/8 -j REJECT
+  docker exec subalchemy sh -c 'wget -qO- --timeout=3 http://169.254.169.254/ || echo BLOCKED'
+  ```
 - Run as a non-root user, read-only root filesystem where possible, and a
   writable volume only at `DATA_DIR`.
 - Set `ENCRYPTION_KEY` from a secret store; persist `DATA_DIR` across
@@ -147,15 +197,27 @@ account system.
 - Pin the Bun version used by Docker (`oven/bun:1`) and the release build.
 - Generate an SBOM for the release artifact and attach it to the GitHub
   release; keep checksums next to the binaries.
+- **Checksum enforcement (confirmed v0.1.11):** `downloadUpdate` in
+  `src/runtime/updater.ts` streams to a temp file, hashes it and throws
+  `sha256_mismatch` before rename; covered by `tests/updater.test.ts`.
+  Landing/README now show the `sha256sum` / `shasum -a 256 -c` /
+  `Get-FileHash` step; the release pipeline still needs minisign/sigstore
+  signatures + SBOM attached (P2).
+- **Docker:** the landing and README now build from source instead of
+  referencing an unpublished mutable `:latest` image; publishing a GHCR image
+  pinned by digest remains a P2 release-pipeline item.
 
-## 7. Verification (this hop)
+## 7. Verification (v0.1.11)
 
-- `bun run typecheck` and `bun test` green.
-- Server booted on `:4317`; `/healthz`, `/api/version`, `/api/providers`
-  return 200 without secrets.
-- `POST /api/config/save` with a sentinel key, then `GET
-  /api/config/restore` with the same cookie returns the config; the sentinel
-  never appears in stdout.
-- On-disk config is AES-256-GCM and mode 0600; the sentinel is absent from
-  the ciphertext.
-- Evidence: `evidence/security.json`.
+- `bun run typecheck` exit 0; `bun test` **437 pass / 0 fail** across 26 files
+  (baseline v0.1.10: 422 pass / 0 fail across 25 files).
+- `tests/inbound-guard.test.ts`: foreign/missing Host → 421; localhost, LAN
+  literals, `[::1]`, `BASE_URL` host, `SA_ALLOWED_HOSTS` allowed; foreign
+  Origin on `/api/*` → 403; absent Origin on POST `/api/*` → 403; same-origin
+  POST → 200; CORS `*` only on Stremio routes; `sa_lang` flags; security.txt
+  200; `SA_HOST_GUARD=0` bypass.
+- `tests/security-api.test.ts`: config store TTL/cap eviction; ZIP bomb
+  fixtures (201 entries, ratio >100:1) throw `ZipBombError`.
+- Live pre-deploy benchmarks: `evidence/security-benchmarks-0.1.11.json`
+  (headers/TLS/DNS measured 2026-12-14; v0.1.11 guard probes `TO-MEASURE`
+  until the Vercel deploy).

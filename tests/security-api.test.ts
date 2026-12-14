@@ -5,14 +5,16 @@
  */
 
 import { afterEach, describe, expect, it } from 'bun:test';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, statSync, utimesSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { zipSync } from 'fflate';
 import { redact } from '../src/security/redact';
 import { TokenBucketLimiter, classifyRateLimit } from '../src/security/rateLimit';
 import { isBlockedAddress, isBlockedHostname } from '../src/security/ssrf';
 import { UserConfigStore, isValidUid, newUid } from '../src/store/userConfigStore';
 import { convertToSrt } from '../src/converters';
+import { extractSubtitleEntry, ZipBombError } from '../src/converters/zip';
 
 describe('redact', () => {
   it('scrubs URL query secrets and keeps the parameter name', () => {
@@ -183,6 +185,67 @@ describe('user config store', () => {
     expect(store.verifyUidToken(`${token}x`)).toBeNull();
     expect(store.verifyUidToken(token.replace(uid, newUid()))).toBeNull();
     expect(store.verifyUidToken('attacker-chosen')).toBeNull();
+  });
+
+  it('prunes expired configs and evicts the oldest past the total cap (SA-3)', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'subalchemy-gc-'));
+    dirs.push(dir);
+    const store = new UserConfigStore({
+      dataDir: dir,
+      encryptionKey: 'gc-key',
+      maxConfigs: 2,
+      debounceMs: 0,
+    });
+    const uids = [newUid(), newUid(), newUid()];
+    for (const [i, uid] of uids.entries()) {
+      store.save(uid, { languages: ['pob'] });
+      store.flush();
+      const at = new Date(Date.now() - (3 - i) * 5_000);
+      utimesSync(store.pathFor(uid), at, at);
+    }
+    const afterCap = store.prune(true);
+    expect(afterCap.removed).toBe(1);
+    expect(afterCap.remaining).toBe(2);
+    const left = readdirSync(store.configDir).filter((f) => f.endsWith('.json'));
+    expect(left).toHaveLength(2);
+    expect(left).not.toContain(store.pathFor(uids[0]!).split('/').pop());
+
+    // Age the survivors past the TTL; a fresh store sweeps them on boot.
+    const aged = new Date(Date.now() - 10_000);
+    for (const f of left) utimesSync(join(store.configDir, f), aged, aged);
+    new UserConfigStore({
+      dataDir: dir,
+      encryptionKey: 'gc-key',
+      ttlMs: 1_000,
+      maxConfigs: 2,
+      debounceMs: 0,
+    });
+    expect(readdirSync(store.configDir).filter((f) => f.endsWith('.json'))).toHaveLength(0);
+  });
+});
+
+describe('zip bomb guards', () => {
+  it('refuses an archive with more than 200 entries', () => {
+    const files: Record<string, Uint8Array> = {};
+    for (let i = 0; i < 201; i += 1) files[`e${i}.srt`] = new TextEncoder().encode('1');
+    let error: unknown;
+    try {
+      extractSubtitleEntry(zipSync(files));
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(ZipBombError);
+  });
+
+  it('refuses an entry whose compression ratio exceeds 100:1', () => {
+    const archive = zipSync({ 'bomb.srt': new Uint8Array(2 * 1024 * 1024) });
+    let error: unknown;
+    try {
+      extractSubtitleEntry(archive);
+    } catch (caught) {
+      error = caught;
+    }
+    expect(error).toBeInstanceOf(ZipBombError);
   });
 });
 

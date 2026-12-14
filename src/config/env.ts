@@ -48,6 +48,14 @@ function bool01(raw: string | undefined, fallback: 0 | 1): 0 | 1 {
   return raw === '0' || raw.toLowerCase() === 'false' ? 0 : 1;
 }
 
+function list(raw: string | undefined): string[] {
+  if (!raw) return [];
+  return raw
+    .split(',')
+    .map((item) => item.trim())
+    .filter((item) => item.length > 0);
+}
+
 function logLevel(raw: string | undefined): AppEnv['logLevel'] {
   switch (raw) {
     case 'debug':
@@ -69,6 +77,8 @@ export interface EnvOverrides {
   lan?: boolean;
   openBrowser?: boolean;
   baseUrl?: string;
+  trustProxy?: 0 | 1;
+  hostGuard?: 0 | 1;
 }
 
 export function loadEnv(overrides: EnvOverrides = {}): AppEnv {
@@ -78,6 +88,26 @@ export function loadEnv(overrides: EnvOverrides = {}): AppEnv {
 
   const baseUrlRaw = overrides.baseUrl ?? str(env.BASE_URL);
   const baseUrl = baseUrlRaw ? baseUrlRaw.replace(/\/+$/, '') : undefined;
+
+  // Trust X-Forwarded-* only behind a known edge: Vercel sets VERCEL=1; a
+  // self-hosted Traefik/VPS sets SA_TRUST_PROXY=1. SA_TRUST_PROXY=0 wins.
+  const explicitTrust = env.SA_TRUST_PROXY?.trim().toLowerCase();
+  const trustProxy: 0 | 1 =
+    overrides.trustProxy ??
+    (explicitTrust === '1' || explicitTrust === 'true'
+      ? 1
+      : explicitTrust === '0' || explicitTrust === 'false'
+        ? 0
+        : env.VERCEL === '1'
+          ? 1
+          : 0);
+
+  // Vercel exposes the deployment hostnames without a scheme; allow them so
+  // preview/deployment URLs keep working behind the Host allowlist.
+  const vercelHosts = [env.VERCEL_URL, env.VERCEL_BRANCH_URL, env.VERCEL_PROJECT_PRODUCTION_URL]
+    .map((item) => item?.trim())
+    .filter((item): item is string => Boolean(item));
+  const allowedHosts = [...new Set([...list(env.SA_ALLOWED_HOSTS), ...vercelHosts])];
 
   return {
     mode,
@@ -103,6 +133,11 @@ export function loadEnv(overrides: EnvOverrides = {}): AppEnv {
     wyzieApiKey: str(env.WYZIE_API_KEY),
     openBrowser: overrides.openBrowser ?? true,
     lan: overrides.lan ?? true,
+    trustProxy,
+    hostGuard: overrides.hostGuard ?? bool01(env.SA_HOST_GUARD, 1),
+    allowedHosts,
+    configTtlMs: num(env.CONFIG_TTL_DAYS, 90) * 24 * 60 * 60 * 1000,
+    configMaxFiles: num(env.CONFIG_MAX_FILES, 2000),
   };
 }
 

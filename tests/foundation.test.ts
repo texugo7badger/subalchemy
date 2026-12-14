@@ -102,7 +102,7 @@ describe('http contract', () => {
     const res = await makeApp().fetch(
       new Request('http://localhost/api/config', {
         method: 'POST',
-        headers: { 'content-type': 'application/json' },
+        headers: { 'content-type': 'application/json', origin: 'http://localhost' },
         body: 'x'.repeat(17 * 1024),
       }),
     );

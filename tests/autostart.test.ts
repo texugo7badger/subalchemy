@@ -264,7 +264,7 @@ describe('POST /api/system/autostart', () => {
   async function post(body: string): Promise<{ res: Response; json: Record<string, unknown> }> {
     const res = await app.request('/api/system/autostart', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', origin: 'http://localhost' },
       body,
     });
     return { res, json: (await res.json()) as Record<string, unknown> };

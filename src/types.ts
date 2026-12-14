@@ -135,6 +135,15 @@ export interface AppEnv {
   openBrowser: boolean;
   /** Advertise LAN URLs in the banner. */
   lan: boolean;
+  /** 1 = trust X-Forwarded-* only behind Vercel or SA_TRUST_PROXY=1. */
+  trustProxy: 0 | 1;
+  /** 1 = inbound Host/Origin guard on; SA_HOST_GUARD=0 is the escape hatch. */
+  hostGuard: 0 | 1;
+  /** Extra allowed Host names (SA_ALLOWED_HOSTS + Vercel deployment hosts). */
+  allowedHosts: string[];
+  /** Config store TTL and total file cap (SA-3). */
+  configTtlMs: number;
+  configMaxFiles: number;
 }
 
 /** Extra boot facts the HTTP layer needs but that are not env-derived. */

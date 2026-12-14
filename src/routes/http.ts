@@ -8,14 +8,14 @@
 import type { Context } from 'hono';
 import { resolveBaseUrl } from '../stremio/manifest';
 
-/** Absolute public origin for manifest/SRT links. */
-export function requestBaseUrl(c: Context, envBaseUrl?: string): string {
+/** Absolute public origin for manifest/SRT links. Forwarded headers only count behind a trusted edge. */
+export function requestBaseUrl(c: Context, envBaseUrl?: string, trustProxy = false): string {
   return resolveBaseUrl({
     envBaseUrl,
     requestUrl: c.req.url,
-    forwardedProto: c.req.header('x-forwarded-proto'),
-    forwardedHost: c.req.header('x-forwarded-host'),
-    forwardedPort: c.req.header('x-forwarded-port'),
+    forwardedProto: trustProxy ? c.req.header('x-forwarded-proto') : undefined,
+    forwardedHost: trustProxy ? c.req.header('x-forwarded-host') : undefined,
+    forwardedPort: trustProxy ? c.req.header('x-forwarded-port') : undefined,
   });
 }
 

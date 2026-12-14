@@ -54,7 +54,7 @@ const meta: AppMeta = { startedAt: Date.now(), runtime: 'bun' };
 /** Planted to prove neither surface echoes credentials. */
 const SECRET = 'sk-live-UNITTEST-tvdiag-opensubtitles';
 
-const baseEnv = loadEnv({ mode: 'desktop', port: 7777, dataDir, lan: true, openBrowser: false });
+const baseEnv = loadEnv({ mode: 'desktop', port: 7777, dataDir, lan: true, openBrowser: false, trustProxy: 1 });
 const env: AppEnv = {
   ...baseEnv,
   host: '0.0.0.0',
@@ -159,7 +159,7 @@ describe('GET /api/system/selftest', () => {
     const before = resolverCalls;
     const res = await app.request('/api/system/selftest', {
       method: 'POST',
-      headers: { 'content-type': 'application/json' },
+      headers: { 'content-type': 'application/json', origin: 'http://localhost' },
       body: JSON.stringify({ type: 'series', id: 'kitsu:1555:1' }),
     });
     expect(res.status).toBe(200);

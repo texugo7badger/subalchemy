@@ -19,6 +19,8 @@ import { Context } from 'hono';
 import QRCode from 'qrcode';
 import type { AppHono, RouteDeps } from '../route-hub';
 import { requestBaseUrl } from '../routes/http';
+import { isHttpsRequest } from '../security/headers';
+import { SECURITY_TXT } from '../security/inbound';
 import { encodeConfig } from '../config/configCodec';
 import { normalizeUserConfig, resolveAllowLegacy } from '../config/userConfig';
 import { lanUrls } from '../runtime/lan';
@@ -76,13 +78,11 @@ function jsonErrorUi(c: Context, status: 400, message: string): Response {
   return c.json({ error: 'bad_request', message }, status);
 }
 
-/** Cookie for the explicit UI choice: 1 year, SameSite=Lax, readable to JS. */
-function langCookie(locale: Locale): string {
-  return `${LANG_COOKIE}=${locale}; Max-Age=31536000; Path=/; SameSite=Lax`;
-}
-
-function withLangCookie(c: Context, locale: Locale): void {
-  c.header('Set-Cookie', langCookie(locale));
+/** Cookie for the explicit UI choice: 1 year, HttpOnly, SameSite=Lax, Secure on TLS. */
+function langCookie(locale: Locale, secure: boolean): string {
+  const attrs = [`${LANG_COOKIE}=${locale}`, 'Max-Age=31536000', 'Path=/', 'HttpOnly', 'SameSite=Lax'];
+  if (secure) attrs.push('Secure');
+  return attrs.join('; ');
 }
 
 /**
@@ -149,9 +149,16 @@ export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
     }
   };
 
+  const trustProxy = env.trustProxy === 1;
+  const isSecure = (c: Context): boolean =>
+    isHttpsRequest(c.req.url, trustProxy ? c.req.header('x-forwarded-proto') : undefined);
+  const withLangCookie = (c: Context, locale: Locale): void => {
+    c.header('Set-Cookie', langCookie(locale, isSecure(c)));
+  };
+
   const servePage = (page: '/' | '/configure') =>
     async (c: Context): Promise<Response> => {
-      const baseUrl = requestBaseUrl(c, env.baseUrl);
+      const baseUrl = requestBaseUrl(c, env.baseUrl, trustProxy);
       const { locale, fromQuery } = resolveLocale(c);
       if (fromQuery) {
         // ?lang honored once: set the cookie, land on the canonical path.
@@ -171,7 +178,7 @@ export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
 
   const serveEnPage = (page: '/' | '/configure') =>
     async (c: Context): Promise<Response> => {
-      const baseUrl = requestBaseUrl(c, env.baseUrl);
+      const baseUrl = requestBaseUrl(c, env.baseUrl, trustProxy);
       // /en paths are explicit English; a ?lang=pt-BR opt-out redirects back.
       if (c.req.query('lang') === 'pt-BR') {
         withLangCookie(c, 'pt-BR');
@@ -187,6 +194,15 @@ export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
   app.get('/configure', servePage('/configure'));
   app.get('/en', serveEnPage('/'));
   app.get('/en/configure', serveEnPage('/configure'));
+
+  // RFC 9116 mirror; the apex copy is the canonical one. Served as a route so
+  // it works in compiled binaries and serverless functions alike.
+  app.get('/.well-known/security.txt', (c) =>
+    c.text(SECURITY_TXT, 200, {
+      'Content-Type': 'text/plain; charset=utf-8',
+      'Cache-Control': 'public, max-age=3600',
+    }),
+  );
 
   app.post('/api/install-url', async (c) => {
     let body: unknown;
@@ -219,7 +235,7 @@ export function registerUiRoutes(app: AppHono, deps: RouteDeps): void {
       },
     );
     const segment = encodeConfig(config, env.encryptionKey);
-    const baseUrl = requestBaseUrl(c, env.baseUrl);
+    const baseUrl = requestBaseUrl(c, env.baseUrl, trustProxy);
     const base = asUrl(baseUrl);
     const port = resolveInstallPort(baseUrl, env.port);
 

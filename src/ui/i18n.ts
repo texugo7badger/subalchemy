@@ -110,7 +110,8 @@ const ptBR = {
   'inst.h2': 'Instalação em 3 abas',
   'inst.lead': 'Baixe o binário da versão {v} e execute na pasta que preferir. Não há instalador: é um arquivo só.',
   'inst.tablistAria': 'Sistemas operacionais',
-  'inst.win.p1': 'Abra o PowerShell e baixe o executável:',
+  'inst.win.p1': 'Abra o PowerShell e baixe o executável e os checksums:',
+  'inst.verify': 'Confira o SHA-256 antes de executar:',
   'inst.win.p2':
     'Depois execute <code>subalchemy-windows-x64.exe</code> — o servidor sobe em <code>http://localhost:7777</code>.',
   'inst.linux.p1': 'Para Raspberry Pi ou arm64, troque <code>subalchemy-linux-x64</code> por <code>subalchemy-linux-arm64</code>.',
@@ -118,8 +119,8 @@ const ptBR = {
 
   // Landing — VPS
   'vps.h2': 'Ou deixe num VPS',
-  'vps.lead': 'Para nunca depender do PC ligado, suba a imagem Docker no servidor:',
-  'vps.note': 'O manifesto usa o domínio do VPS em vez do IP da rede local.',
+  'vps.lead': 'Para nunca depender do PC ligado, construa a imagem Docker direto do repositório:',
+  'vps.note': 'A imagem é construída localmente do código-fonte (sem tag móvel :latest). O manifesto usa o domínio do VPS em vez do IP da rede local.',
 
   // Landing — final CTA
   'cta2.h2': 'Pronto para transformar suas legendas?',
@@ -402,7 +403,8 @@ const en: Record<CopyKey, string> = {
   'inst.h2': 'Installation in 3 tabs',
   'inst.lead': 'Download the v{v} binary and run it from whichever folder you prefer. There is no installer: it is a single file.',
   'inst.tablistAria': 'Operating systems',
-  'inst.win.p1': 'Open PowerShell and download the executable:',
+  'inst.win.p1': 'Open PowerShell and download the executable and checksums:',
+  'inst.verify': 'Verify the SHA-256 before running:',
   'inst.win.p2':
     'Then run <code>subalchemy-windows-x64.exe</code> — the server comes up at <code>http://localhost:7777</code>.',
   'inst.linux.p1': 'For Raspberry Pi or arm64, replace <code>subalchemy-linux-x64</code> with <code>subalchemy-linux-arm64</code>.',
@@ -410,8 +412,8 @@ const en: Record<CopyKey, string> = {
 
   // Landing — VPS
   'vps.h2': 'Or host it on a VPS',
-  'vps.lead': 'So your PC never has to stay on, run the Docker image on a server:',
-  'vps.note': 'The manifest uses the VPS domain instead of the LAN IP.',
+  'vps.lead': 'So your PC never has to stay on, build the Docker image straight from the repository:',
+  'vps.note': 'The image is built locally from source (no moving :latest tag). The manifest uses the VPS domain instead of the LAN IP.',
 
   // Landing — final CTA
   'cta2.h2': 'Ready to transform your subtitles?',

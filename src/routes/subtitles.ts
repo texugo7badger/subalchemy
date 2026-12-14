@@ -430,7 +430,7 @@ async function handleSubtitles(
       match,
     );
 
-    const baseUrl = requestBaseUrl(c, deps.env.baseUrl);
+    const baseUrl = requestBaseUrl(c, deps.env.baseUrl, deps.env.trustProxy === 1);
     const subtitles: AddonSubtitle[] = [];
 
     // Collapse user-indistinguishable rows (same Stremio language + same

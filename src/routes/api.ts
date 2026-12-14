@@ -34,7 +34,12 @@ export interface ApiServices {
 }
 
 export function createApiServices(env: AppEnv): ApiServices {
-  const configs = new UserConfigStore({ dataDir: env.dataDir, encryptionKey: env.encryptionKey });
+  const configs = new UserConfigStore({
+    dataDir: env.dataDir,
+    encryptionKey: env.encryptionKey,
+    ttlMs: env.configTtlMs,
+    maxConfigs: env.configMaxFiles,
+  });
   // Flush the debounced config write even on a fast SIGINT/exit.
   process.once('exit', () => configs.flush());
   return { configs };
@@ -69,9 +74,11 @@ export function uidCookie(uid: string, secure: boolean): string {
   return attrs.join('; ');
 }
 
-function isSecureRequest(c: Context): boolean {
-  const proto = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
-  if (proto === 'https') return true;
+function isSecureRequest(c: Context, trustProxy: boolean): boolean {
+  if (trustProxy) {
+    const proto = c.req.header('x-forwarded-proto')?.split(',')[0]?.trim().toLowerCase();
+    if (proto === 'https') return true;
+  }
   try {
     return new URL(c.req.url).protocol === 'https:';
   } catch {
@@ -284,7 +291,7 @@ export function registerApiRoutes(
       );
     }
 
-    if (created) c.header('Set-Cookie', uidCookie(uid, isSecureRequest(c)));
+    if (created) c.header('Set-Cookie', uidCookie(uid, isSecureRequest(c, env.trustProxy === 1)));
     c.header('Cache-Control', 'no-store');
     c.header('Vary', 'Cookie');
 

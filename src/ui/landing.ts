@@ -176,15 +176,27 @@ ${languagesCloud(locale, tr)}
   </div>
   <div role="tabpanel" id="pane-win" aria-labelledby="tab-win">
     <p>${tr('inst.win.p1')}</p>
-    <pre data-copyable><code>curl.exe -fLO https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-windows-x64.exe</code></pre>
+    <pre data-copyable><code>curl.exe -fLO https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-windows-x64.exe
+curl.exe -fLO https://github.com/texugo7badger/subalchemy/releases/latest/download/checksums.txt</code></pre>
+    <p class="muted">${tr('inst.verify')}</p>
+    <pre data-copyable><code>$h = (Get-FileHash .\\subalchemy-windows-x64.exe -Algorithm SHA256).Hash.ToLower()
+if (-not (Select-String -Path .\\checksums.txt -Pattern "^$h  subalchemy-windows-x64.exe$" -Quiet)) { throw "SHA-256 mismatch" }</code></pre>
     <p>${tr('inst.win.p2')}</p>
   </div>
   <div role="tabpanel" id="pane-linux" aria-labelledby="tab-linux" hidden>
-    <pre data-copyable><code>curl -fL https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-linux-x64 -o subalchemy &amp;&amp; chmod +x subalchemy &amp;&amp; ./subalchemy</code></pre>
+    <pre data-copyable><code>curl -fL https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-linux-x64 -o subalchemy
+curl -fL https://github.com/texugo7badger/subalchemy/releases/latest/download/checksums.txt -o checksums.txt</code></pre>
+    <p class="muted">${tr('inst.verify')}</p>
+    <pre data-copyable><code>grep ' subalchemy-linux-x64$' checksums.txt | sha256sum -c -
+chmod +x subalchemy &amp;&amp; ./subalchemy</code></pre>
     <p>${tr('inst.linux.p1')}</p>
   </div>
   <div role="tabpanel" id="pane-macos" aria-labelledby="tab-macos" hidden>
-    <pre data-copyable><code>curl -fL https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-darwin-arm64 -o subalchemy &amp;&amp; chmod +x subalchemy &amp;&amp; ./subalchemy</code></pre>
+    <pre data-copyable><code>curl -fL https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-darwin-arm64 -o subalchemy
+curl -fL https://github.com/texugo7badger/subalchemy/releases/latest/download/checksums.txt -o checksums.txt</code></pre>
+    <p class="muted">${tr('inst.verify')}</p>
+    <pre data-copyable><code>grep ' subalchemy-darwin-arm64$' checksums.txt | shasum -a 256 -c -
+chmod +x subalchemy &amp;&amp; ./subalchemy</code></pre>
     <p>${tr('inst.macos.p1')}</p>
   </div>
 </div>
@@ -193,7 +205,9 @@ ${languagesCloud(locale, tr)}
 <section class="section wrap narrow" aria-labelledby="vps-t">
 <h2 id="vps-t">${tr('vps.h2')}</h2>
 <p class="muted">${tr('vps.lead')}</p>
-<pre data-copyable><code>docker run -d --name subalchemy -p 7777:7777 -v subalchemy:/data ghcr.io/texugo7badger/subalchemy:latest</code></pre>
+<pre data-copyable><code>git clone --depth 1 https://github.com/texugo7badger/subalchemy.git
+cd subalchemy &amp;&amp; docker build -t subalchemy .
+docker run -d --name subalchemy -p 7777:7777 -v subalchemy:/data subalchemy</code></pre>
 <p class="muted">${tr('vps.note')}</p>
 </section>
 
@@ -216,6 +230,7 @@ ${faqSection(tr)}
     <a href="${GITHUB}" target="_blank" rel="noopener">GitHub</a>
     <a href="https://ko-fi.com/texugo7badger" target="_blank" rel="noopener">Ko-fi</a>
     <a href="https://livepix.gg/texugo7badger" target="_blank" rel="noopener">Livepix</a>
+    <a href="/.well-known/security.txt">security.txt</a>
   </p>
 </div>
 </footer>`;

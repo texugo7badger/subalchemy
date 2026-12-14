@@ -126,6 +126,7 @@ describe('config restore is cookie-bound', () => {
       method: 'POST',
       headers: {
         'content-type': 'application/json',
+        origin: 'http://localhost',
         ...(cookie ? { cookie } : {}),
       },
       body: JSON.stringify(body),

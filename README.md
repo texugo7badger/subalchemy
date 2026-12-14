@@ -53,7 +53,7 @@ Portuguese versions: [landing](docs/screenshots/landing-pt-BR.png) · [configure
 | macOS Intel | [`subalchemy-darwin-x64`](https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-darwin-x64) |
 | macOS Apple Silicon | [`subalchemy-darwin-arm64`](https://github.com/texugo7badger/subalchemy/releases/latest/download/subalchemy-darwin-arm64) |
 
-Checksums: [`release/checksums.txt`](release/checksums.txt). Windows may show SmartScreen for an unsigned binary; macOS may need `xattr -d com.apple.quarantine ./subalchemy-darwin-arm64`.
+Checksums: [`release/checksums.txt`](release/checksums.txt). Verify before running — Linux: `grep ' subalchemy-linux-x64$' checksums.txt | sha256sum -c -`; macOS: `grep ' subalchemy-darwin-arm64$' checksums.txt | shasum -a 256 -c -`; Windows: compare `(Get-FileHash .\subalchemy-windows-x64.exe -Algorithm SHA256).Hash.ToLower()` with the line in `checksums.txt`. Windows may show SmartScreen for an unsigned binary; macOS may need `xattr -d com.apple.quarantine ./subalchemy-darwin-arm64`.
 
 ### 2. Run
 
@@ -235,7 +235,7 @@ Request flow: Stremio → manifest → subtitles → providers (parallel) → co
 
 ## Versioning
 
-`VERSION` and `package.json` track the release version (currently `0.1.3`); releases are tagged `v0.1.3` and published with binaries, `checksums.txt`, `update-manifest.json`, `stremio-submission.json` and the bilingual release notes. See [`CHANGELOG.md`](CHANGELOG.md) and [`release/`](release/).
+`VERSION` and `package.json` track the release version (currently `0.1.11`); releases are tagged `v0.1.11` and published with binaries, `checksums.txt`, `update-manifest.json`, `stremio-submission.json` and the bilingual release notes. See [`CHANGELOG.md`](CHANGELOG.md) and [`release/`](release/).
 
 ## Documentation
 

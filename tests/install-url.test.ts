@@ -56,7 +56,7 @@ async function postInstall(
 ): Promise<{ res: Response; body: InstallPayload }> {
   const res = await app.request(url, {
     method: 'POST',
-    headers: { 'content-type': 'application/json', ...headers },
+    headers: { 'content-type': 'application/json', origin: new URL(url).origin, ...headers },
     body: JSON.stringify(CONFIG),
   });
   return { res, body: (await res.json()) as InstallPayload };
@@ -74,7 +74,7 @@ describe('POST /api/install-url', () => {
   });
 
   test('a real public HTTPS origin keeps the stremio:// deep link', async () => {
-    const { res, body } = await postInstall(makeApp(), 'http://127.0.0.1:7777/api/install-url', {
+    const { res, body } = await postInstall(makeApp({ trustProxy: 1 }), 'http://127.0.0.1:7777/api/install-url', {
       'x-forwarded-proto': 'https',
       'x-forwarded-host': 'subalchemy.example.com',
     });
@@ -121,7 +121,7 @@ describe('POST /api/install-url', () => {
     const plain = await postInstall(makeApp({ host: '0.0.0.0' }));
     expect(JSON.stringify(plain.body)).not.toContain('https://localhost');
 
-    const hostile = await postInstall(makeApp({ host: '0.0.0.0' }), undefined, {
+    const hostile = await postInstall(makeApp({ host: '0.0.0.0', trustProxy: 1 }), undefined, {
       'x-forwarded-proto': 'https',
       'x-forwarded-host': 'localhost',
       'x-forwarded-port': '7777',

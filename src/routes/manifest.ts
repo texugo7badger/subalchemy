@@ -21,7 +21,7 @@ function sendManifest(c: Context, deps: RouteDeps, configRaw?: string): Response
       ? null
       : decodeConfig(configRaw, deps.env.encryptionKey);
   const manifest = buildManifest({
-    baseUrl: requestBaseUrl(c, deps.env.baseUrl),
+    baseUrl: requestBaseUrl(c, deps.env.baseUrl, deps.env.trustProxy === 1),
     configured: config !== null,
   });
   c.header('Cache-Control', 'public, max-age=60');

@@ -580,7 +580,10 @@ export function registerSystemRoutes(
       );
     }
 
-    const ip = resolveClientIp(c.req.header('x-forwarded-for'), c.req.header('x-real-ip'));
+    const ip =
+      deps.env.trustProxy === 1
+        ? resolveClientIp(c.req.header('x-forwarded-for'), c.req.header('x-real-ip'))
+        : 'local';
     if (inFlight.has(ip)) {
       return c.json(
         {

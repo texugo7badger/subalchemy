@@ -2,6 +2,44 @@
 
 Datas em formato ISO (AAAA-MM-DD). Estrutura inspirada em Keep a Changelog.
 
+## [0.1.11] - 2026-12-14
+
+### Adicionado
+
+- **Guarda inbound de Host/Origin (SA-1).** O servidor agora valida o header
+  `Host` contra uma allowlist (localhost, loopback/LAN literais, `BASE_URL`,
+  `SA_ALLOWED_HOSTS` e hosts de deployment da Vercel) e responde **421** para
+  domínios estranhos — fechando drive-by/DNS-rebinding contra o bind
+  `0.0.0.0` do desktop. Em `/api/*`, `Origin` estrangeiro é **403**,
+  requisições que alteram estado exigem `Origin` same-origin e
+  `Sec-Fetch-Site: cross-site` é recusado. CORS `*` fica restrito às rotas do
+  Stremio (`/manifest.json`, `/subtitles/*`, `/srt/*`). Escape:
+  `SA_HOST_GUARD=0`. Testes em `tests/inbound-guard.test.ts`.
+- **Confiança de proxy explícita (SA-5).** `X-Forwarded-Proto/Host/For` só são
+  aceitos com `SA_TRUST_PROXY=1` ou `VERCEL=1`; no desktop/LAN direto o IP do
+  limitador/telemetria vem do socket. O cookie `sa_lang` ganhou `HttpOnly` e
+  `Secure` sob HTTPS confiável (SA-7).
+- **GC do armazenamento de configs (SA-3).** TTL padrão de 90 dias
+  (`CONFIG_TTL_DAYS`) e teto de 2000 arquivos (`CONFIG_MAX_FILES`), com
+  evicção dos mais antigos por mtime no boot e periodicamente no save.
+- **`/.well-known/security.txt`** (espelho RFC 9116, contato
+  `contato@7badger.com`) e link no rodapé da landing.
+- **Landing com verificação de checksum (SA-2).** Instruções de Windows,
+  Linux e macOS baixam `checksums.txt` e verificam o SHA-256 antes de
+  executar; o comando Docker deixou de apontar para uma imagem `:latest` não
+  publicada e passa a construir a imagem do código-fonte.
+
+### Verificado
+
+- `bun run typecheck` exit 0; `bun test` **437 pass / 0 fail** (26 arquivos;
+  baseline v0.1.10: 422 pass). Fixtures de zip bomb (201 entradas; razão
+  >100:1) recusadas com `ZipBombError`.
+- Updater: checksum SHA-256 já era obrigatório em `downloadUpdate`
+  (`sha256_mismatch` coberto em `tests/updater.test.ts`); documentado em
+  `docs/security.md` §6.
+- Benchmarks vivos (headers/TLS/DNS) e sondas locais em
+  `evidence/security-benchmarks-0.1.11.json`.
+
 ## [0.1.10] - 2026-12-14
 
 ### Corrigido

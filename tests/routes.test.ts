@@ -24,7 +24,7 @@ import { assertSafeUrl, SsrfError } from '../src/security/ssrf';
 
 const dataDir = mkdtempSync(join(tmpdir(), 'subalchemy-routes-'));
 const logger = createLogger('silent');
-const base = loadEnv({ mode: 'server', port: 7777, dataDir });
+const base = loadEnv({ mode: 'server', port: 7777, dataDir, trustProxy: 1 });
 const env: AppEnv = { ...base, logLevel: 'silent', encryptionKey: 'routes-test-key' };
 const { app } = createApp(env, { startedAt: Date.now(), runtime: 'bun' }, logger);
 

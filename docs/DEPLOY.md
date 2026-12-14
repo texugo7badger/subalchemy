@@ -18,7 +18,7 @@
 > como lane histórica/alternativa (desktop e servidor próprio), não como origem
 > do domínio público.
 
-Guia de produção do SubAlchemy v0.1.10 (Docker + Traefik compartilhado + systemd). Cobre
+Guia de produção do SubAlchemy v0.1.11 (Docker + Traefik compartilhado + systemd). Cobre
 pré-requisitos, DNS/TLS, firewall, deploy, verificação, backup, rollback e o
 sidecar WARP opcional. Comandos rodam na VPS (Linux) salvo indicação.
 
@@ -87,6 +87,31 @@ sudo ufw status verbose
 A porta **10000 não é publicada**. Só o Traefik fala com o container pela
 rede `edge`; health checks externos passam por
 `https://subalchemy.7badger.com/healthz`. Nunca publique 10000.
+
+Nessa topologia de proxy confiável, defina `SA_TRUST_PROXY=1` no
+`.env.production` (o Vercel já liga sozinho via `VERCEL=1`). Sem proxy, deixe
+`0`: o limitador e a telemetria usam o socket e ignoram `X-Forwarded-*`.
+
+### Egress firewall (obrigatório no VPS próprio — SA-4)
+
+O guard de SSRF em userspace tem o TOCTOU de DNS-rebinding documentado; a
+fronteira real é o firewall de saída do host/container. Bloqueie RFC1918,
+loopback, link-local e o metadata endpoint para o uid do container (10001):
+
+```bash
+for cidr in 10.0.0.0/8 172.16.0.0/12 192.168.0.0/16 169.254.0.0/16 127.0.0.0/8; do
+  sudo iptables -C OUTPUT -m owner --uid-owner 10001 -d "$cidr" -j REJECT 2>/dev/null || \
+  sudo iptables -A OUTPUT -m owner --uid-owner 10001 -d "$cidr" -j REJECT
+done
+# prova: tem de imprimir BLOCKED
+docker exec subalchemy sh -c 'wget -qO- --timeout=3 http://169.254.169.254/ || echo BLOCKED'
+# prova o caminho público: o provedor via HTTPS continua respondendo
+docker exec subalchemy sh -c 'wget -qO- --timeout=5 https://api.subdl.com/ >/dev/null && echo EGRESS_OK'
+```
+
+Se o container usa outro uid ou rede, ajuste a regra; persevere a regra no
+boot do host (ex.: `iptables-persistent`/`nftables`). No Vercel público não
+há VPS para configurar — a orientação vale para self-host.
 
 ## 5. Deploy
 

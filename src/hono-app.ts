@@ -19,6 +19,7 @@ import { createLogger, requestLogger, type Logger } from './logging/logger';
 import { createApiServices } from './routes/api';
 import type { SelfTestResolver } from './routes/system';
 import { applySecurityHeaders, isHttpsRequest, UI_CSP } from './security/headers';
+import { evaluateInbound } from './security/inbound';
 import { TokenBucketLimiter, classifyRateLimit, clientIp } from './security/rateLimit';
 import { newRequestId } from './util/ids';
 import { compressResponse } from './util/compress';
@@ -43,26 +44,36 @@ export interface AppHandle {
   requestLog: RequestLog;
 }
 
-/**
- * Client address for diagnostics: trusted proxy headers first, then the Bun
- * socket address, else "unknown". No reverse DNS, no lookup cost.
- */
-function clientAddress(c: Context): string {
-  let socketAddress: string | undefined;
+/** Bun socket address, when the runtime exposes requestIP; else undefined. */
+function socketAddress(c: Context): string | undefined {
   try {
     const env = c.env as
       | { requestIP?: (request: Request) => { address?: string } | null }
       | undefined;
-    const info = env?.requestIP?.(c.req.raw);
-    socketAddress = info?.address;
+    return env?.requestIP?.(c.req.raw)?.address;
   } catch {
-    socketAddress = undefined;
+    return undefined;
   }
+}
+
+/**
+ * Client address for diagnostics. Proxy headers are trusted only when the
+ * deployment edge is trusted (Vercel / SA_TRUST_PROXY=1); direct LAN clients
+ * otherwise use their socket address (or "unknown"). No reverse DNS.
+ */
+function clientAddress(c: Context, trustProxy: boolean): string {
+  const socket = socketAddress(c);
+  if (!trustProxy) return socket ?? 'unknown';
   return resolveClientIp(
     c.req.header('x-forwarded-for'),
     c.req.header('x-real-ip'),
-    socketAddress,
+    socket,
   );
+}
+
+function limiterKey(c: Context, trustProxy: boolean): string {
+  if (trustProxy) return clientIp(c.req.header('x-forwarded-for'), c.req.header('x-real-ip'));
+  return socketAddress(c) ?? 'unknown';
 }
 
 export function createApp(
@@ -72,6 +83,7 @@ export function createApp(
   options: AppOptions = {},
 ): AppHandle {
   const app: AppHono = new Hono();
+  const trustProxy = env.trustProxy === 1;
   const limiter = new TokenBucketLimiter();
   const requestLog = options.requestLog ?? createRequestLog();
   const deps: RouteDeps = {
@@ -99,7 +111,10 @@ export function createApp(
     c.set('requestId', requestId);
     c.header('X-Request-Id', requestId);
 
-    const https = isHttpsRequest(c.req.url, c.req.header('x-forwarded-proto'));
+    const https = isHttpsRequest(
+      c.req.url,
+      trustProxy ? c.req.header('x-forwarded-proto') : undefined,
+    );
     applySecurityHeaders(c, { https });
 
     const target = (() => {
@@ -114,7 +129,7 @@ export function createApp(
     const started = performance.now();
     const record = (status: number): void =>
       requestLog.record({
-        ip: clientAddress(c),
+        ip: clientAddress(c, trustProxy),
         userAgent: c.req.header('user-agent'),
         method: c.req.method,
         path: logPath,
@@ -122,10 +137,22 @@ export function createApp(
         durationMs: performance.now() - started,
       });
 
-    const decision = limiter.consume(
-      classifyRateLimit(pathname),
-      clientIp(c.req.header('x-forwarded-for'), c.req.header('x-real-ip')),
-    );
+    const inbound = evaluateInbound({
+      method: c.req.method,
+      // Fetch's Request hides Host from headers in app.request()/tests; the
+      // URL authority is built from it by real HTTP servers, so fall back to it.
+      hostHeader: c.req.header('host') ?? target?.host,
+      originHeader: c.req.header('origin'),
+      secFetchSite: c.req.header('sec-fetch-site'),
+      pathname,
+      env,
+    });
+    if (!inbound.ok) {
+      record(inbound.status);
+      return c.json({ error: inbound.error, message: inbound.message }, inbound.status);
+    }
+
+    const decision = limiter.consume(classifyRateLimit(pathname), limiterKey(c, trustProxy));
     if (!decision.ok) {
       c.header('Retry-After', String(decision.retryAfterSec));
       record(429);
