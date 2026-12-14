@@ -62,3 +62,11 @@ npm-debug.log*
 .olympus-walk.lock
 .olympus-context.json
 .opencode/node_modules/
+
+# v0.1.10 — agent/build caches
+.olympus/
+*.bun-build
+
+# Vercel project link + local env
+.vercel/
+.env.local

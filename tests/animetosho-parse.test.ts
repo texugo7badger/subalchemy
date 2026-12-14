@@ -1,9 +1,15 @@
 /**
- * AnimeTosho offline parse + live-host fallback contract.
+ * AnimeTosho offline parse + host-fallback contract — REAL captured page,
+ * zero network.
  *
- * The fixture is one real `https://animetosho.net/search?q=aoashi&disp=attachments`
- * page, trimmed to five `home_list_entry` rows (62 attachment anchors). No real
- * network: `globalThis.fetch` is replaced per test.
+ * Fixture: tests/fixtures/animetosho-net.html — a trimmed capture of
+ * https://animetosho.net/search?q=aoashi&disp=attachments (HTTP 200,
+ * 6 rows / 70 attachment anchors, provenance comment inside the file).
+ *
+ * Host-fallback tests request a title WITHOUT an episode: under the
+ * title-first strategy the fallback contract is exercised on the plain
+ * term, and the first request is asserted as q=Aoashi. The episode gate
+ * itself is covered by animetosho-search.test.ts.
  */
 
 import { afterEach, beforeEach, describe, expect, test } from 'bun:test';
@@ -26,7 +32,7 @@ function mock(handler: Handler): void {
   }) as typeof fetch;
 }
 
-// Host-fallback contract only: no episode gate here (episode filtering is
+// Host-fallback contract only: no episode here (episode filtering is
 // covered by animetosho-search.test.ts), so the whole fixture page is kept.
 function query(partial: Partial<SearchQuery> = {}): SearchQuery {
   return { type: 'series', title: 'Aoashi', languages: ['pob'], ...partial };
@@ -44,7 +50,7 @@ describe('parsePage (real animetosho.net fixture)', () => {
   const subtitles = parsePage(FIXTURE, 1);
 
   test('finds every attachment anchor on the trimmed page', () => {
-    expect(subtitles).toHaveLength(62);
+    expect(subtitles).toHaveLength(70);
     expect(subtitles.every((s) => s.provider === 'animetosho')).toBe(true);
     expect(subtitles.every((s) => s.url.startsWith('https://animetosho.net/download/'))).toBe(true);
   });
@@ -71,6 +77,13 @@ describe('parsePage (real animetosho.net fixture)', () => {
     const eng = subtitles.find((s) => s.id === 'animetosho-3857649');
     expect(eng?.language).toBe('eng');
     expect(eng?.format).toBe('srt');
+
+    // Bare `eng [SRT]` row (no language token, no comma): the label bracket
+    // alone must drive the format — the download href carries no extension.
+    const bare = subtitles.find((s) => s.id === 'animetosho-3857491');
+    expect(bare?.language).toBe('eng');
+    expect(bare?.format).toBe('srt');
+    expect(bare?.url).toBe('https://animetosho.net/download/710061/subs/file/3857491');
   });
 
   test('marks Forced and SDH so full subtitles win', () => {
@@ -114,10 +127,10 @@ describe('AnimeToshoProvider host fallback', () => {
     });
 
     const result = await new AnimeToshoProvider().search(query());
-    expect(result.subtitles).toHaveLength(62);
+    expect(result.subtitles).toHaveLength(70);
     expect(result.subtitles.every((s) => s.url.startsWith('https://animetosho.net/'))).toBe(true);
     expect(urls.every((u) => new URL(u).host === 'animetosho.net')).toBe(true);
-    // Title-first: the episode lives in the release row, not in the query text.
+    // Title-first: the episode is never appended to the query text.
     expect(new URL(urls[0]!).searchParams.get('q')).toBe('Aoashi');
   });
 
@@ -132,7 +145,7 @@ describe('AnimeToshoProvider host fallback', () => {
     });
 
     const result = await new AnimeToshoProvider().search(query());
-    expect(result.subtitles).toHaveLength(62);
+    expect(result.subtitles).toHaveLength(70);
     expect(result.subtitles.every((s) => s.url.startsWith('https://animetosho.org/'))).toBe(true);
     expect(hosts).toContain('animetosho.org');
   });
@@ -148,7 +161,7 @@ describe('AnimeToshoProvider host fallback', () => {
     });
 
     const result = await new AnimeToshoProvider().search(query());
-    expect(result.subtitles).toHaveLength(62);
+    expect(result.subtitles).toHaveLength(70);
     expect(result.subtitles.every((s) => s.url.startsWith('https://animetosho.org/'))).toBe(true);
   });
 
@@ -167,5 +180,24 @@ describe('AnimeToshoProvider host fallback', () => {
     const result = await new AnimeToshoProvider().search(query({ title: undefined }));
     expect(result.subtitles).toEqual([]);
     expect(calls).toBe(0);
+  });
+});
+
+describe('opt-out contract', () => {
+  test('enabled by default, disabled by ANIMETOSHO_DISABLE=1', () => {
+    const on = new AnimeToshoProvider();
+    expect(on.enabled).toBe(true);
+    expect(on.health().ok).toBe(true);
+    expect(on.health().lastError).toBeUndefined();
+
+    process.env.ANIMETOSHO_DISABLE = '1';
+    try {
+      const off = new AnimeToshoProvider();
+      expect(off.enabled).toBe(false);
+      expect(off.health().ok).toBe(false);
+      expect(off.health().lastError).toBe('disabled via ANIMETOSHO_DISABLE=1');
+    } finally {
+      delete process.env.ANIMETOSHO_DISABLE;
+    }
   });
 });

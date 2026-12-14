@@ -1,0 +1,14 @@
+.git
+node_modules
+data
+dist
+dist-electron
+evidence
+.olympus*
+release
+tests
+docs
+scripts
+*.bun-build
+.env
+.env.*
