@@ -12,7 +12,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
-import type { AppHono, RouteDeps } from '../src/app';
+import type { AppHono, RouteDeps } from '../src/route-hub';
 import { encodeConfig } from '../src/config/configCodec';
 import { SUPPORTED_LANGUAGES } from '../src/config/constants';
 import { loadEnv } from '../src/config/env';

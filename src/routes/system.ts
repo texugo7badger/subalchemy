@@ -14,7 +14,7 @@
  * Autostart is opt-in and default OFF. The write path lives in
  * src/runtime/autostart.ts and only ever touches SubAlchemy's own entry.
  *
- * Process-name reality per OS (applied in src/index.ts via runtime/processName):
+ * Process-name reality per OS (applied in src/desktop-entry.ts via runtime/processName):
  *  - Linux:   `process.title` plus prctl(PR_SET_NAME) -> /proc/<pid>/comm,
  *             ps, top and pgrep show `subalchemy`.
  *  - Windows: the image name is the executable file name; installers MUST
@@ -25,7 +25,7 @@
 import { arch as osArch, platform as osPlatform, release as osRelease, type as osType } from 'node:os';
 import { basename, join } from 'node:path';
 import type { Context } from 'hono';
-import type { AppHono, RouteDeps } from '../app';
+import type { AppHono, RouteDeps } from '../route-hub';
 import { PROCESS_NAME, VERSION } from '../config/constants';
 import { resolveAllowLegacy } from '../config/userConfig';
 import { convertToSrt } from '../converters';

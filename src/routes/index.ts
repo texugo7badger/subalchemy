@@ -6,7 +6,7 @@
  * Mounted by `registerRoutes` in app.ts before the root and static handlers.
  */
 
-import type { AppHono, RouteDeps } from '../app';
+import type { AppHono, RouteDeps } from '../route-hub';
 import { SubtitleStore } from '../store/subtitleStore';
 import type { AppEnv } from '../types';
 import { registerManifestRoutes } from './manifest';

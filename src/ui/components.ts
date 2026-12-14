@@ -3,7 +3,7 @@
  * the hero cauldron scene. All SVGs are inline (CSP-safe, no CDN, no images).
  */
 
-import { clientBundle, t, type Locale, DEFAULT_LOCALE } from './i18n';
+import { clientBundle, type Locale, DEFAULT_LOCALE } from './i18n';
 import { esc, escJson } from './tokens';
 
 export interface PageMeta {
@@ -36,16 +36,27 @@ export function pageShell(meta: PageMeta, body: string): string {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#05060F">
 <title>${esc(meta.title)}</title>
 <meta name="description" content="${esc(meta.description)}">
+<meta name="robots" content="index,follow,max-image-preview:large,max-snippet:-1,max-video-preview:-1">
+<meta name="application-name" content="SubAlchemy">
+<meta name="apple-mobile-web-app-title" content="SubAlchemy">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
 <link rel="canonical" href="${esc(base)}${esc(servedPath)}">
 <link rel="alternate" hreflang="pt-BR" href="${esc(base)}${esc(alts.pt)}">
 <link rel="alternate" hreflang="en" href="${esc(base)}${esc(alts.en)}">
 <link rel="alternate" hreflang="x-default" href="${esc(base)}${esc(alts.pt)}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
+<link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-512.png">
+<link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
+<link rel="image_src" href="${esc(base)}/assets/og.png">
 <link rel="preload" href="/assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/app.css">
-${meta.path === '/' ? ogTags(meta, base, servedPath, ogLocale, ogAlt) : ''}
+${ogTags(meta, base, servedPath, ogLocale, ogAlt)}
+${jsonLd(base)}
 </head>
 <body data-page="${esc(meta.path)}">
 ${body}
@@ -56,16 +67,53 @@ ${body}
 }
 
 function ogTags(meta: PageMeta, base: string, servedPath: string, ogLocale: string, ogAlt: string): string {
-  const title = t(meta.locale ?? DEFAULT_LOCALE, 'meta.landing.title');
-  const desc = t(meta.locale ?? DEFAULT_LOCALE, 'meta.landing.ogDesc');
-  return `<meta property="og:title" content="${esc(title)}">
-<meta property="og:description" content="${esc(desc)}">
+  const title = esc(meta.title);
+  const desc = esc(meta.description);
+  const image = `${esc(base)}/assets/og.png`;
+  return `<meta property="og:site_name" content="SubAlchemy">
+<meta property="og:title" content="${title}">
+<meta property="og:description" content="${desc}">
 <meta property="og:url" content="${esc(base)}${esc(servedPath)}">
-<meta property="og:image" content="${esc(base)}/assets/og.svg">
-<meta property="og:image:type" content="image/svg+xml">
+<meta property="og:image" content="${image}">
+<meta property="og:image:secure_url" content="${image}">
+<meta property="og:image:type" content="image/png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="SubAlchemy — legendas de cinco fontes convertidas para SRT na hora">
+<meta property="og:logo" content="${esc(base)}/assets/icon-512.png">
 <meta property="og:type" content="website">
 <meta property="og:locale" content="${ogLocale}">
-<meta property="og:locale:alternate" content="${ogAlt}">`;
+<meta property="og:locale:alternate" content="${ogAlt}">
+<meta name="twitter:card" content="summary_large_image">
+<meta name="twitter:title" content="${title}">
+<meta name="twitter:description" content="${desc}">
+<meta name="twitter:image" content="${image}">
+<meta name="twitter:image:alt" content="SubAlchemy — legendas de cinco fontes convertidas para SRT na hora">`;
+}
+
+/** SoftwareApplication JSON-LD: one entity, no invented ratings or prices. */
+function jsonLd(base: string): string {
+  const data = {
+    '@context': 'https://schema.org',
+    '@type': 'SoftwareApplication',
+    name: 'SubAlchemy',
+    applicationCategory: 'MultimediaApplication',
+    applicationSubCategory: 'Stremio subtitle addon',
+    operatingSystem: 'Stremio, Windows, macOS, Linux, Android TV, Samsung Tizen',
+    description:
+      'Addon universal de legendas para Stremio: cinco fontes, conversão de VTT, ASS, SSA, ZIP, XZ e GZ para SRT limpo na hora, seguro para TVs.',
+    url: `${base}/`,
+    image: `${base}/assets/og.png`,
+    codeRepository: 'https://github.com/texugo7badger/subalchemy',
+    license: 'https://opensource.org/licenses/MIT',
+    isAccessibleForFree: true,
+    offers: { '@type': 'Offer', price: '0', priceCurrency: 'BRL' },
+    sameAs: [
+      'https://github.com/texugo7badger/subalchemy',
+      'https://subalchemy.7badger.com/',
+    ],
+  };
+  return `<script type="application/ld+json">${escJson(JSON.stringify(data))}</script>`;
 }
 
 /** Inline brand badge (identical geometry to logo.svg). */

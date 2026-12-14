@@ -5,7 +5,7 @@
 
 import { loadEnv } from '../src/config/env';
 import { ADDON_ID, VERSION } from '../src/config/constants';
-import { createApp } from '../src/server';
+import { createApp } from '../src/hono-app';
 
 const env = { ...loadEnv({ mode: 'server', port: 7777 }), logLevel: 'silent' as const };
 const { app } = createApp(env, { startedAt: Date.now(), runtime: 'bun' });

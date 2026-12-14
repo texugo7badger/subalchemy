@@ -12,7 +12,7 @@
  */
 
 import type { Context } from 'hono';
-import type { AppHono, RouteDeps } from '../app';
+import type { AppHono, RouteDeps } from '../route-hub';
 import type { StoredSubtitle, SubtitleStore } from '../store/subtitleStore';
 import { acceptsGzip } from '../util/compress';
 import { CORS_HEADERS, jsonError, preflight } from './http';

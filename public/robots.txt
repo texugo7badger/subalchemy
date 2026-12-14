@@ -1,0 +1,6 @@
+User-agent: *
+Allow: /
+Disallow: /api/
+Disallow: /install/
+
+Sitemap: https://subalchemy.7badger.com/sitemap.xml

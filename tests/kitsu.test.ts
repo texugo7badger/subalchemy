@@ -13,7 +13,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Hono } from 'hono';
-import type { RouteDeps } from '../src/app';
+import type { RouteDeps } from '../src/route-hub';
 import { loadEnv } from '../src/config/env';
 import { createLogger } from '../src/logging/logger';
 import { clearKitsuCache } from '../src/meta/kitsu';

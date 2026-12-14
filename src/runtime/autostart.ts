@@ -12,7 +12,7 @@
  *             plus a best-effort `launchctl bootstrap gui/$UID`
  *
  * The binary must be the installed image, not the bun interpreter. Running
- * `bun src/index.ts` or `bun test` resolves process.execPath to bun itself;
+ * `bun src/desktop-entry.ts` or `bun test` resolves process.execPath to bun itself;
  * registering that would boot "bun ..." at login and break on the next
  * dependency change. In that case every entry point returns
  * `{ supported: false, reason: 'dev-mode' }` so the UI can explain it.

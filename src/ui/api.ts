@@ -17,7 +17,7 @@
 
 import { Context } from 'hono';
 import QRCode from 'qrcode';
-import type { AppHono, RouteDeps } from '../app';
+import type { AppHono, RouteDeps } from '../route-hub';
 import { requestBaseUrl } from '../routes/http';
 import { encodeConfig } from '../config/configCodec';
 import { normalizeUserConfig, resolveAllowLegacy } from '../config/userConfig';

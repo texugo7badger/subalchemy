@@ -12,7 +12,7 @@
  */
 
 import type { Context } from 'hono';
-import type { AppHono, RouteDeps } from '../app';
+import type { AppHono, RouteDeps } from '../route-hub';
 import { configFingerprint, decodeConfig } from '../config/configCodec';
 import { APP_NAME } from '../config/constants';
 import { resolveAllowLegacy } from '../config/userConfig';

@@ -17,8 +17,9 @@
  * License: MIT.
  */
 import { mkdirSync } from 'node:fs';
+import { Hono } from 'hono';
 import { loadEnv } from './src/config/env';
-import { createApp } from './src/server';
+import { createApp } from './src/hono-app';
 
 const dataDir = process.env.DATA_DIR || '/tmp/subalchemy';
 try { mkdirSync(dataDir, { recursive: true }); } catch { /* /tmp is writable */ }
@@ -32,8 +33,9 @@ const env = loadEnv({
 });
 
 const { app } = createApp(env, { startedAt: Date.now(), runtime: 'bun' });
+const honoApp = app as unknown as Hono;
 
 // Vercel's Hono preset wraps the default export. No Bun.serve() here: the
 // serverless runtime owns the listener, and a long-lived server is neither
 // needed nor supported in the function wrapper.
-export default app;
+export default honoApp;

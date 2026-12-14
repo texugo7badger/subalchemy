@@ -12,9 +12,9 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import QRCode from 'qrcode';
-import type { AppHono } from '../src/app';
+import type { AppHono } from '../src/route-hub';
 import type { AppEnv } from '../src/types';
-import { createApp } from '../src/server';
+import { createApp } from '../src/hono-app';
 import { createLogger } from '../src/logging/logger';
 import { loadEnv } from '../src/config/env';
 

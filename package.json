@@ -10,8 +10,8 @@
     "bun": ">=1.1.0"
   },
   "scripts": {
-    "dev": "bun --watch src/index.ts",
-    "start": "bun src/index.ts",
+    "dev": "bun --watch src/desktop-entry.ts",
+    "start": "bun src/desktop-entry.ts",
     "typecheck": "tsc --noEmit",
     "test": "bun test",
     "icons": "bun run scripts/make-icons.ts",

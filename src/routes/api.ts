@@ -11,7 +11,7 @@
  */
 
 import type { Context } from 'hono';
-import type { RouteDeps, AppHono } from '../app';
+import type { RouteDeps, AppHono } from '../route-hub';
 import { ADDON_ID, APP_NAME, USER_AGENT, VERSION } from '../config/constants';
 import { sanitizeConfig } from '../config/configCodec';
 import { createDefaultProviders } from '../providers';

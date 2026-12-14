@@ -17,7 +17,7 @@ import { loadEnv } from '../src/config/env';
 import { createLogger } from '../src/logging/logger';
 import { setProcessName } from '../src/runtime/processName';
 import { PROCESS_NAME, isInstalledBinary, isLoopbackHost } from '../src/routes/system';
-import { createApp } from '../src/server';
+import { createApp } from '../src/hono-app';
 import type { AppEnv } from '../src/types';
 
 interface AutostartBody {

@@ -2,7 +2,7 @@ import { describe, expect, test } from 'bun:test';
 import { ADDON_ID, VERSION } from '../src/config/constants';
 import { defaultDataDir, loadEnv } from '../src/config/env';
 import { base64urlDecode, base64urlEncode, sha256, shortHash } from '../src/util/ids';
-import { createApp } from '../src/server';
+import { createApp } from '../src/hono-app';
 
 function makeApp() {
   const env = { ...loadEnv({ mode: 'server', port: 7777 }), logLevel: 'silent' as const };

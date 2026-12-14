@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { langSwitcher, renderLanding } from '../src/ui/landing';
 import { DEFAULT_LOCALE } from '../src/ui/i18n';
-import { createApp } from '../src/server';
+import { createApp } from '../src/hono-app';
 import { createLogger } from '../src/logging/logger';
 import { loadEnv } from '../src/config/env';
 import type { AppEnv } from '../src/types';

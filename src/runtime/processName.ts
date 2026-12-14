@@ -17,7 +17,7 @@
  *    (`subalchemy`), not the inner Mach-O.
  *
  * The name is fixed at boot, before Bun.serve and before any child process
- * inherits argv — see src/index.ts.
+ * inherits argv — see src/desktop-entry.ts.
  */
 
 import { PROCESS_NAME } from '../config/constants';

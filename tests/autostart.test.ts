@@ -32,7 +32,7 @@ import {
   windowsRegCommand,
 } from '../src/runtime/autostart';
 import { parseArgs, usage } from '../src/runtime/desktop';
-import { createApp } from '../src/server';
+import { createApp } from '../src/hono-app';
 
 /** An installed image, never the interpreter. */
 const INSTALLED = '/opt/subalchemy/subalchemy';

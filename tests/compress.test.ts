@@ -13,7 +13,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { gunzipSync } from 'fflate';
 import type { AppEnv } from '../src/types';
-import { createApp } from '../src/server';
+import { createApp } from '../src/hono-app';
 import { createLogger } from '../src/logging/logger';
 import { loadEnv } from '../src/config/env';
 import {

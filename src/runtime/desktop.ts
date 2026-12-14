@@ -12,7 +12,7 @@ import { ADDON_ID, APP_NAME, VERSION } from '../config/constants';
 import { loadEnv, type EnvOverrides } from '../config/env';
 import { createLogger } from '../logging/logger';
 import { providerBootState } from '../providers';
-import { createApp } from '../server';
+import { createApp } from '../hono-app';
 import type { AppEnv, AppMeta, RuntimeMode } from '../types';
 import { disable as disableAutostart, enable as enableAutostart, status as autostartStatus } from './autostart';
 import {

@@ -15,7 +15,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { loadEnv } from '../src/config/env';
 import { createLogger } from '../src/logging/logger';
-import { createApp } from '../src/server';
+import { createApp } from '../src/hono-app';
 import type { AppEnv, AppMeta } from '../src/types';
 
 interface RequestEntry {

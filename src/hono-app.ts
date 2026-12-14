@@ -14,7 +14,7 @@
 import { Hono } from 'hono';
 import type { Context } from 'hono';
 import { bodyLimit } from 'hono/body-limit';
-import { registerRoutes, type AppHono, type RouteDeps } from './app';
+import { registerRoutes, type AppHono, type RouteDeps } from './route-hub';
 import { createLogger, requestLogger, type Logger } from './logging/logger';
 import { createApiServices } from './routes/api';
 import type { SelfTestResolver } from './routes/system';

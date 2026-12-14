@@ -3,7 +3,7 @@
  *
  * Proves the contract the user asked for: run hidden, ask for status, stop it,
  * and recover from a stale PID file. No mocks around the OS: the child is a
- * real `bun src/index.ts` process spawned detached on port 4333 with a temp
+ * real `bun src/desktop-entry.ts` process spawned detached on port 4333 with a temp
  * data dir, then killed through the PID file exactly like `--stop` does.
  *
  * Windows-only branches (windowsHide, taskkill, PowerShell fallback) are not
@@ -26,7 +26,7 @@ import {
 } from '../src/runtime/background';
 
 const BUN = process.execPath;
-const ENTRY = join(import.meta.dir, '..', 'src', 'index.ts');
+const ENTRY = join(import.meta.dir, '..', 'src', 'desktop-entry.ts');
 const PORT = 4333;
 const HOST = '127.0.0.1';
 const SECRET = 'sk-live-UNITTEST-background-never-log';

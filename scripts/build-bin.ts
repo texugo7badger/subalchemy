@@ -40,7 +40,7 @@ function main(): void {
         '--compile',
         `--target=${target}`,
         '--minify',
-        join(ROOT, 'src', 'index.ts'),
+        join(ROOT, 'src', 'desktop-entry.ts'),
         `--outfile=${outfile}`,
       ],
       stdout: 'inherit',

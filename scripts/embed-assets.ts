@@ -1,7 +1,7 @@
 /**
  * Fold public/ into src/generated/assets.ts: base64 bodies, content types,
  * strong ETags (sha256 of the raw bytes) and byte sizes — everything
- * src/app.ts serves from a compiled binary.
+ * src/route-hub.ts serves from a compiled binary.
  *
  * Deterministic output: files sorted by key, no timestamps, stable JSON
  * ordering. Re-running on unchanged inputs must be byte-for-byte identical.

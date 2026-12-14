@@ -21,7 +21,7 @@ import { patchExeIcon } from './patch-exe-icon';
 
 const ROOT = join(import.meta.dir, '..');
 export const OUT_DIR = join(ROOT, 'dist');
-const ENTRY = join(ROOT, 'src', 'index.ts');
+const ENTRY = join(ROOT, 'src', 'desktop-entry.ts');
 
 export const ALL_TARGETS = [
   'bun-linux-x64',

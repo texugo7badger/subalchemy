@@ -9,7 +9,7 @@
  */
 
 import type { Context } from 'hono';
-import type { AppHono, RouteDeps } from '../app';
+import type { AppHono, RouteDeps } from '../route-hub';
 import { decodeConfig } from '../config/configCodec';
 import { buildManifest } from '../stremio/manifest';
 import { applyCors, preflight, requestBaseUrl } from './http';
