@@ -12,3 +12,7 @@ scripts
 *.bun-build
 .env
 .env.*
+
+bin
+desktop
+reference-images

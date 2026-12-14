@@ -70,3 +70,5 @@ npm-debug.log*
 # Vercel project link + local env
 .vercel/
 .env.local
+.vercel
+.env*
