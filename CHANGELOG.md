@@ -2,6 +2,23 @@
 
 Datas em formato ISO (AAAA-MM-DD). Estrutura inspirada em Keep a Changelog.
 
+## [0.1.10] - 2026-12-14
+
+### Corrigido
+
+- **Formato em colchete simples no AnimeTosho.** Linhas como `eng [SRT]`,
+  `ger [ASS]` e `tha [ASS]` não carregam o token de idioma com vírgula; o
+  parser agora lê o colchete simples antes de cair na extensão do href. O
+  `href` sem extensão não é mais rotulado como `ass` por engano. Fixture
+  real de 6 linhas / **70 âncoras**; `bun run verify` fecha **422 testes**
+  e **5/5** checagens de contrato.
+
+### Nota operacional
+
+- O install público `https://subalchemy.7badger.com/manifest.json` continua
+  **indisponível** enquanto a origem responder 522. O caminho suportado é o
+  servidor local/LAN; ver `docs/ORIGIN-522.md` e `docs/INSTALL-STREMIO.md`.
+
 ## [0.1.9] - 2026-12-10
 
 ### Adicionado

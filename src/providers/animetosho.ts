@@ -64,6 +64,13 @@ const ANCHOR_RE =
 
 /** Format tokens the label bracket may carry (reference pattern). */
 const BRACKET_FORMAT_RE = /\[([a-z]+),\s*(ASS|SRT|VTT|SUB)\]/i;
+/**
+ * Bare single-token bracket the live site also emits (`eng [SRT]`,
+ * `ger [ASS]`, `tha [ASS]`): no language token, no comma. Without this
+ * the bare rows fell through to the extension-less `/subs/file/<id>` href
+ * and were reported as `ass` even when the label said `SRT`.
+ */
+const BARE_FORMAT_RE = /\[(ASS|SRT|VTT|SSA|SUB)\]/i;
 /** Language token in the same bracket, e.g. `[por, ASS]`. */
 const BRACKET_LANGUAGE_RE = /\[\s*([a-z]{2,3})\s*,/i;
 /** SubtitleFormat union minus `unknown` — the recognized file extensions. */
@@ -352,13 +359,14 @@ function markRelease(release: string, tag?: string): string {
 }
 
 /**
- * Format from the label bracket (`[por, ASS]`), else the href filename
- * extension, else the AnimeTosho default `ass`. `sub` maps to
- * SubtitleFormat `unknown`.
+ * Format from the label bracket (`[por, ASS]`), else a bare bracket
+ * (`eng [SRT]`), else the href filename extension, else the AnimeTosho
+ * default `ass`. `sub` maps to SubtitleFormat `unknown`.
  */
 function detectFormat(label: string, href: string): SubtitleFormat {
   const bracket = label.match(BRACKET_FORMAT_RE);
   let ext = bracket?.[2]?.toLowerCase();
+  if (!ext) ext = label.match(BARE_FORMAT_RE)?.[1]?.toLowerCase();
   if (!ext) {
     const path = href.split(/[?#]/)[0] ?? '';
     const dot = path.lastIndexOf('.');
