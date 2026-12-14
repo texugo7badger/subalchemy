@@ -150,10 +150,12 @@ account system.
   `VERCEL_URL`/`VERCEL_BRANCH_URL`/`VERCEL_PROJECT_PRODUCTION_URL` are in the
   Host allowlist. Functions run on Vercel's edge; the container/VPS egress
   guidance below applies only to self-hosted mode.
-- Live headers measured 2026-12-14: strict CSP on HTML, HSTS
-  `max-age=31536000; includeSubDomains`, `X-Frame-Options: DENY`, `nosniff`,
-  `Referrer-Policy: no-referrer`, `Permissions-Policy`; `/healthz` 200;
-  `/.well-known/security.txt` 404 before v0.1.11 deploy (route added).
+- Live headers measured 2026-12-14 (v0.1.11 deployed): strict CSP on HTML,
+  HSTS `max-age=31536000; includeSubDomains`, `X-Frame-Options: DENY`,
+  `nosniff`, `Referrer-Policy: no-referrer`, `Permissions-Policy`;
+  `/healthz` 200; `/.well-known/security.txt` 200. Production env
+  `SA_ALLOWED_HOSTS` includes `subalchemy.vercel.app` and the team aliases
+  (`subalchemy.vercel.app/api/version` → 200).
 
 ### VPS / Docker (self-hosted)
 
@@ -218,6 +220,13 @@ account system.
   200; `SA_HOST_GUARD=0` bypass.
 - `tests/security-api.test.ts`: config store TTL/cap eviction; ZIP bomb
   fixtures (201 entries, ratio >100:1) throw `ZipBombError`.
-- Live pre-deploy benchmarks: `evidence/security-benchmarks-0.1.11.json`
-  (headers/TLS/DNS measured 2026-12-14; v0.1.11 guard probes `TO-MEASURE`
-  until the Vercel deploy).
+- Live v0.1.11 deployment `[MEASURED]` 2026-12-14T20:45Z:
+  `/api/version` reports `0.1.11`; `/.well-known/security.txt` → 200;
+  foreign `Origin` POST `/api/test-key` → **403**; absent `Origin` POST →
+  **403**; same-origin `POST /api/config/save` → **200**; `sa_lang` cookie
+  `HttpOnly; SameSite=Lax; Secure`; CORS `*` on `/manifest.json` and absent
+  on `/api/version`; foreign `Host` rejected at the Vercel edge (`404
+  DEPLOYMENT_NOT_FOUND`) before reaching the function (app-level guard
+  returns 421 locally).
+- Local evidence: `evidence/security-benchmarks-0.1.11.json` (headers/TLS/DNS
+  + local guard probes + test counts).
