@@ -1,5 +1,13 @@
 # Origem pública fora do ar — HTTP 522 em `subalchemy.7badger.com`
 
+> **Resolvido em 2026-12-14:** a origem VPS morta foi substituída pela lane
+> Vercel + Bun (`https://subalchemy.vercel.app`, saudável em `/healthz`,
+> `/manifest.json` e `/configure`). O domínio `subalchemy.7badger.com` já está
+> anexado ao projeto Vercel e aguarda apenas o CNAME DNS-only
+> `subalchemy → fe4d61f315b5e7dc.vercel-dns-017.com` na Cloudflare. O
+> diagnóstico abaixo permanece como registro histórico; não descreve mais a
+> produção.
+
 > **v0.1.10:** o proxy reverso passou a ser o **Traefik compartilhado** (rede `edge`); as referências a Caddy abaixo são históricas do diagnóstico de 2026-12-09.
 
 > Diagnóstico Prometheus · janela de medição **2026-12-09T05:37:23Z → 05:38:22Z**
