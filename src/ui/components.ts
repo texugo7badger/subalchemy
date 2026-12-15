@@ -55,13 +55,16 @@ export function pageShell(meta: PageMeta, body: string): string {
 <link rel="image_src" href="${esc(base)}/assets/og.png">
 <link rel="preload" href="/assets/fonts/space-grotesk-latin.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/app.css">
+<link rel="stylesheet" href="/assets/texugo.css">
 ${ogTags(meta, base, servedPath, ogLocale, ogAlt)}
 ${jsonLd(base)}
 </head>
 <body data-page="${esc(meta.path)}">
 ${body}
+<canvas class="texugo-canvas" data-texugo-canvas aria-hidden="true"></canvas>
 <script type="application/json" id="i18n-data">${escJson(JSON.stringify(clientBundle(locale)))}</script>
 <script src="/assets/app.js" defer></script>
+<script src="/assets/texugo.js" defer></script>
 </body>
 </html>`;
 }
