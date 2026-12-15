@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">
+  <rect width="128" height="128" fill="#0B0D10"/>
+  <text x="8" y="20" font-family="ui-monospace, 'JetBrains Mono', Menlo, monospace" font-size="13" font-weight="600" fill="#E8B45A" xml:space="preserve">
+    <tspan x="8" dy="0">    /\  /\</tspan>
+    <tspan x="8" dy="15">   (  \/  )</tspan>
+    <tspan x="8" dy="15">  .--------.</tspan>
+    <tspan x="8" dy="15">  |  o  o  |</tspan>
+    <tspan x="8" dy="15">  |__/  \__|</tspan>
+    <tspan x="8" dy="15">   /|    |\</tspan>
+    <tspan x="8" dy="15">  (_|    |_)</tspan>
+  </text>
+</svg>

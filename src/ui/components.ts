@@ -49,6 +49,7 @@ export function pageShell(meta: PageMeta, body: string): string {
 <link rel="alternate" hreflang="en" href="${esc(base)}${esc(alts.en)}">
 <link rel="alternate" hreflang="x-default" href="${esc(base)}${esc(alts.pt)}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="icon" href="/assets/texugo-icon.svg" type="image/svg+xml">
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
