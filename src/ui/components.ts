@@ -49,7 +49,6 @@ export function pageShell(meta: PageMeta, body: string): string {
 <link rel="alternate" hreflang="en" href="${esc(base)}${esc(alts.en)}">
 <link rel="alternate" hreflang="x-default" href="${esc(base)}${esc(alts.pt)}">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
-<link rel="icon" href="/assets/texugo-icon.svg" type="image/svg+xml">
 <link rel="icon" type="image/png" sizes="192x192" href="/assets/icon-192.png">
 <link rel="icon" type="image/png" sizes="512x512" href="/assets/icon-512.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/assets/apple-touch-icon.png">
@@ -66,6 +65,8 @@ ${body}
 <script type="application/json" id="i18n-data">${escJson(JSON.stringify(clientBundle(locale)))}</script>
 <script src="/assets/app.js" defer></script>
 <script src="/assets/texugo.js" defer></script>
+<a href="https://texugo.7badger.com/" class="texugo-sig" aria-label="Texugo Signature" title="Texugo Signature">🦡</a>
+<style>.texugo-sig{position:fixed;right:14px;bottom:14px;z-index:60;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#05060F;color:#E8B45A;font-size:16px;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,.35);transition:transform .2s ease,border-color .2s ease}.texugo-sig:hover{transform:translateY(-2px);border-color:#E8B45A}</style>
 </body>
 </html>`;
 }
