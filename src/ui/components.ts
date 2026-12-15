@@ -65,8 +65,12 @@ ${body}
 <script type="application/json" id="i18n-data">${escJson(JSON.stringify(clientBundle(locale)))}</script>
 <script src="/assets/app.js" defer></script>
 <script src="/assets/texugo.js" defer></script>
-<a href="https://texugo.7badger.com/" class="texugo-sig" aria-label="Texugo Signature" title="Texugo Signature">🦡</a>
-<style>.texugo-sig{position:fixed;right:14px;bottom:14px;z-index:60;display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#05060F;color:#E8B45A;font-size:16px;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,.35);transition:transform .2s ease,border-color .2s ease}.texugo-sig:hover{transform:translateY(-2px);border-color:#E8B45A}</style>
+<div class="texugo-sig-wrap">
+<a href="https://texugo.7badger.com/" class="texugo-sig" aria-label="Texugo Signature" title="Texugo Signature">
+<svg viewBox="0 0 128 128" width="22" height="22" aria-hidden="true"><rect width="128" height="128" fill="#05060F"/><text x="8" y="20" font-family="ui-monospace,'JetBrains Mono',Menlo,monospace" font-size="13" font-weight="600" fill="currentColor" xml:space="preserve"><tspan x="8" dy="0">    /\  /\</tspan><tspan x="8" dy="15">   (  \/  )</tspan><tspan x="8" dy="15">  .--------.</tspan><tspan x="8" dy="15">  |  o  o  |</tspan><tspan x="8" dy="15">  |__/  \__|</tspan><tspan x="8" dy="15">   /|    |\</tspan><tspan x="8" dy="15">  (_|    |_)</tspan></text></svg>
+</a>
+</div>
+<style>.texugo-sig-wrap{padding:16px 0;text-align:right;margin-right:14px}.texugo-sig{display:inline-flex;align-items:center;justify-content:center;width:34px;height:34px;border-radius:10px;border:1px solid rgba(255,255,255,.16);background:#05060F;color:#E8B45A;text-decoration:none;box-shadow:0 4px 16px rgba(0,0,0,.35);transition:transform .2s ease,border-color .2s ease}.texugo-sig:hover{transform:translateY(-2px);border-color:#E8B45A}</style>
 </body>
 </html>`;
 }
